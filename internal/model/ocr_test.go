@@ -2,6 +2,7 @@ package model
 
 import (
 	"encoding/json"
+	"reflect"
 	"testing"
 )
 
@@ -81,38 +82,8 @@ func TestOCRPage_JSONRoundTrip(t *testing.T) {
 				t.Fatalf("Unmarshal() error = %v", err)
 			}
 
-			if got.Version != tt.page.Version {
-				t.Errorf("Version = %q, want %q", got.Version, tt.page.Version)
-			}
-			if got.PageNumber != tt.page.PageNumber {
-				t.Errorf("PageNumber = %d, want %d", got.PageNumber, tt.page.PageNumber)
-			}
-			if got.Tool != tt.page.Tool {
-				t.Errorf("Tool = %q, want %q", got.Tool, tt.page.Tool)
-			}
-			if got.Model != tt.page.Model {
-				t.Errorf("Model = %q, want %q", got.Model, tt.page.Model)
-			}
-			if got.ElapsedMs != tt.page.ElapsedMs {
-				t.Errorf("ElapsedMs = %d, want %d", got.ElapsedMs, tt.page.ElapsedMs)
-			}
-			if got.FullText != tt.page.FullText {
-				t.Errorf("FullText = %q, want %q", got.FullText, tt.page.FullText)
-			}
-			if len(got.Regions) != len(tt.page.Regions) {
-				t.Fatalf("Regions len = %d, want %d", len(got.Regions), len(tt.page.Regions))
-			}
-			for i, r := range got.Regions {
-				want := tt.page.Regions[i]
-				if r.ID != want.ID {
-					t.Errorf("Regions[%d].ID = %q, want %q", i, r.ID, want.ID)
-				}
-				if r.Text != want.Text {
-					t.Errorf("Regions[%d].Text = %q, want %q", i, r.Text, want.Text)
-				}
-				if r.ElapsedMs != want.ElapsedMs {
-					t.Errorf("Regions[%d].ElapsedMs = %d, want %d", i, r.ElapsedMs, want.ElapsedMs)
-				}
+			if !reflect.DeepEqual(got, tt.page) {
+				t.Errorf("round-trip mismatch: got %+v, want %+v", got, tt.page)
 			}
 		})
 	}
@@ -149,14 +120,8 @@ func TestOCRRegion_JSONRoundTrip(t *testing.T) {
 				t.Fatalf("Unmarshal() error = %v", err)
 			}
 
-			if got.ID != tt.region.ID {
-				t.Errorf("ID = %q, want %q", got.ID, tt.region.ID)
-			}
-			if got.Text != tt.region.Text {
-				t.Errorf("Text = %q, want %q", got.Text, tt.region.Text)
-			}
-			if got.ElapsedMs != tt.region.ElapsedMs {
-				t.Errorf("ElapsedMs = %d, want %d", got.ElapsedMs, tt.region.ElapsedMs)
+			if got != tt.region {
+				t.Errorf("round-trip mismatch: got %+v, want %+v", got, tt.region)
 			}
 		})
 	}

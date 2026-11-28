@@ -115,24 +115,25 @@ func TestReadPipeline(t *testing.T) {
 	}
 }
 
+// backdate moves the modification time of each path into the past.
+func backdate(t *testing.T, paths ...string) {
+	t.Helper()
+	past := time.Now().Add(-10 * time.Second)
+	for _, path := range paths {
+		if err := os.Chtimes(path, past, past); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestReadPipelineSkipsCompleted(t *testing.T) {
 	ws, cfg := setupReadWorkspace(t, "testinput", "001.png")
 
 	// Set all inputs to the past so output appears newer
-	past := time.Now().Add(-10 * time.Second)
-	imgPath := filepath.Join(ws.CutDir(), "testinput", "001.png")
-	if err := os.Chtimes(imgPath, past, past); err != nil {
-		t.Fatal(err)
-	}
 	if err := os.MkdirAll(ws.KnowledgeDir(), 0750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chtimes(ws.KnowledgeDir(), past, past); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Chtimes(ws.ConfigPath(), past, past); err != nil {
-		t.Fatal(err)
-	}
+	backdate(t, filepath.Join(ws.CutDir(), "testinput", "001.png"), ws.KnowledgeDir(), ws.ConfigPath())
 
 	// Create the output file so skip logic sees it as up-to-date
 	outputDir := filepath.Join(ws.ReadDir(), "testinput")

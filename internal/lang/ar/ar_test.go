@@ -88,9 +88,9 @@ func TestReadingOrderFixup_TwoColumnFlipsRightToLeft(t *testing.T) {
 // page is single-column; reordering would corrupt it.
 func TestReadingOrderFixup_SingleColumnUnchanged(t *testing.T) {
 	regions := []model.Region{
-		{ID: "F1", BBox: model.BBox{100, 1000, 1500, 80}, Text: "‏(ت : صح ١٤٦٨) أَصبَحتُ بِصُحْبَةٍ", Type: model.RegionTypeFootnote},
-		{ID: "F2", BBox: model.BBox{100, 1100, 1500, 80}, Text: "‏(ت : صح ١٤٦٩) أَصْبَحتُ حُكمَ اللهِ", Type: model.RegionTypeFootnote},
-		{ID: "F3", BBox: model.BBox{100, 1200, 1500, 80}, Text: "‏(ت : صح ١٤٧٠) أَصْبَحتُ وَأَحسَنتُ", Type: model.RegionTypeFootnote},
+		{ID: "F1", BBox: model.BBox{100, 1000, 1500, 80}, Text: "\u200f(ت : صح ١٤٦٨) أَصبَحتُ بِصُحْبَةٍ", Type: model.RegionTypeFootnote},
+		{ID: "F2", BBox: model.BBox{100, 1100, 1500, 80}, Text: "\u200f(ت : صح ١٤٦٩) أَصْبَحتُ حُكمَ اللهِ", Type: model.RegionTypeFootnote},
+		{ID: "F3", BBox: model.BBox{100, 1200, 1500, 80}, Text: "\u200f(ت : صح ١٤٧٠) أَصْبَحتُ وَأَحسَنتُ", Type: model.RegionTypeFootnote},
 	}
 	currentOrder := []string{"F1", "F2", "F3"}
 	got := (Profile{}).ReadingOrderFixup(regions, currentOrder)

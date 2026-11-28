@@ -142,14 +142,7 @@ func (s *SuryaTool) DetectRegions(ctx context.Context, imagePath string, params 
 
 	// Append tool params as CLI flags
 	if v, ok := getString(params, "languages"); ok {
-		valid := true
-		for _, c := range v {
-			if !((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == ',') {
-				valid = false
-				break
-			}
-		}
-		if valid {
+		if isLanguageList(v) {
 			args = append(args, "--languages", v)
 		} else {
 			slog.Warn("ignoring invalid languages value", "languages", v)
@@ -179,6 +172,14 @@ func (s *SuryaTool) DetectRegions(ctx context.Context, imagePath string, params 
 	}
 
 	return &DetectResult{Regions: regions}, nil
+}
+
+// isLanguageList reports whether v holds only ASCII letters and commas.
+func isLanguageList(v string) bool {
+	return strings.IndexFunc(v, func(c rune) bool {
+		isLetter := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+		return !isLetter && c != ','
+	}) < 0
 }
 
 // getString extracts a string from a map[string]any.

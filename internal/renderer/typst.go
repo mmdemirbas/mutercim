@@ -39,28 +39,31 @@ func (r *TypstRenderer) RenderPage(page *model.TranslatedRegionPage) string {
 			continue
 		}
 		switch region.Type {
-		case model.RegionTypeHeader:
-			if region.TranslatedText == "" {
-				continue
-			}
-			fmt.Fprintf(&b, "= %s\n\n", typstEscape(region.TranslatedText))
-		case model.RegionTypeEntry:
-			if region.TranslatedText == "" {
-				continue
-			}
-			fmt.Fprintf(&b, "%s\n\n", typstEscape(region.TranslatedText))
-		case model.RegionTypeFootnote:
-			if region.TranslatedText == "" {
-				continue
-			}
-			fmt.Fprintf(&b, "#footnote[%s]\n\n", typstEscape(region.TranslatedText))
 		case model.RegionTypeSeparator:
 			b.WriteString("#line(length: 100%, stroke: 0.4pt)\n\n")
 		case model.RegionTypePageNumber:
 			// Suppressed; Typst's #counter(page) handles numbering.
+		default:
+			writeTypstText(&b, region.Type, region.TranslatedText)
 		}
 	}
 	return b.String()
+}
+
+// writeTypstText writes the text of a header, entry or footnote region. Other
+// types and empty text produce nothing.
+func writeTypstText(b *strings.Builder, regionType, text string) {
+	if text == "" {
+		return
+	}
+	switch regionType {
+	case model.RegionTypeHeader:
+		fmt.Fprintf(b, "= %s\n\n", typstEscape(text))
+	case model.RegionTypeEntry:
+		fmt.Fprintf(b, "%s\n\n", typstEscape(text))
+	case model.RegionTypeFootnote:
+		fmt.Fprintf(b, "#footnote[%s]\n\n", typstEscape(text))
+	}
 }
 
 // RenderBook renders the full document including preamble, font

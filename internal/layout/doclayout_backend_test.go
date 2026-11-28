@@ -19,14 +19,8 @@ func TestNewToolWithBackend_PropagatesBackendToDocLayout(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			got := NewToolWithBackend(tt.toolName, tt.backend)
-			if tt.wantNil {
-				if got != nil {
-					t.Errorf("expected nil for tool=%q, got %T", tt.toolName, got)
-				}
-				return
-			}
-			if got == nil {
-				t.Fatalf("expected non-nil for %q", tt.toolName)
+			if (got == nil) != tt.wantNil {
+				t.Fatalf("NewToolWithBackend(%q) = %T, want nil: %v", tt.toolName, got, tt.wantNil)
 			}
 			if d, ok := got.(*DocLayoutTool); ok {
 				if d.Backend != tt.wantBackend {

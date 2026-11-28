@@ -23,7 +23,19 @@ func TestHasPhaseOutput_empty_workspace(t *testing.T) {
 	}
 }
 
-//nolint:cyclop // table-driven test complexity is inherent
+// writeTestFiles creates dir and an empty JSON object in each named file.
+func writeTestFiles(t *testing.T, dir string, names ...string) {
+	t.Helper()
+	if err := os.MkdirAll(dir, 0750); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range names {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("{}"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestHasPhaseOutput_with_data(t *testing.T) {
 	dir := t.TempDir()
 	ws := &workspace.Workspace{Root: dir}
@@ -31,69 +43,25 @@ func TestHasPhaseOutput_with_data(t *testing.T) {
 		Translate: config.TranslateConfig{Languages: []string{"tr"}},
 	}
 
-	// Create cut output with completion marker
-	imgDir := filepath.Join(dir, "cut", "TestBook")
-	if err := os.MkdirAll(imgDir, 0750); err != nil {
-		t.Fatal(err)
+	// Each phase gets its output and completion marker in pipeline order.
+	phases := []struct {
+		p     phase
+		dir   string
+		first string
+	}{
+		{phaseCut, filepath.Join(dir, "cut", "TestBook"), "001.png"},
+		{phaseRead, filepath.Join(dir, "read", "TestBook"), "001.json"},
+		{phaseSolve, filepath.Join(dir, "solve", "TestBook"), "001.json"},
+		{phaseTranslate, filepath.Join(dir, "translate", "tr", "TestBook"), "001.json"},
 	}
-	if err := os.WriteFile(filepath.Join(imgDir, "001.png"), []byte("fake"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(imgDir, "report.json"), []byte("{}"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if !hasPhaseOutput(phaseCut, ws, cfg) {
-		t.Error("hasPhaseOutput(cut) = false after creating cut output with report.json")
-	}
-
-	// Create read output with report.json
-	readDir := filepath.Join(dir, "read", "TestBook")
-	if err := os.MkdirAll(readDir, 0750); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(readDir, "001.json"), []byte("{}"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(readDir, "report.json"), []byte("{}"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if !hasPhaseOutput(phaseRead, ws, cfg) {
-		t.Error("hasPhaseOutput(read) = false after creating read output with report.json")
-	}
-
-	// Create solve output with report.json
-	solvedDir := filepath.Join(dir, "solve", "TestBook")
-	if err := os.MkdirAll(solvedDir, 0750); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(solvedDir, "001.json"), []byte("{}"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(solvedDir, "report.json"), []byte("{}"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if !hasPhaseOutput(phaseSolve, ws, cfg) {
-		t.Error("hasPhaseOutput(solve) = false after creating solve output with report.json")
-	}
-
-	// Translate not yet present
-	if hasPhaseOutput(phaseTranslate, ws, cfg) {
-		t.Error("hasPhaseOutput(translate) = true before creating translate output")
-	}
-
-	// Create translate output with report.json
-	translatedDir := filepath.Join(dir, "translate", "tr", "TestBook")
-	if err := os.MkdirAll(translatedDir, 0750); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(translatedDir, "001.json"), []byte("{}"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(translatedDir, "report.json"), []byte("{}"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if !hasPhaseOutput(phaseTranslate, ws, cfg) {
-		t.Error("hasPhaseOutput(translate) = false after creating translate output with report.json")
+	for _, ph := range phases {
+		if hasPhaseOutput(ph.p, ws, cfg) {
+			t.Errorf("hasPhaseOutput(%s) = true before creating its output", phaseName(ph.p))
+		}
+		writeTestFiles(t, ph.dir, ph.first, "report.json")
+		if !hasPhaseOutput(ph.p, ws, cfg) {
+			t.Errorf("hasPhaseOutput(%s) = false after creating output with report.json", phaseName(ph.p))
+		}
 	}
 }
 
@@ -127,52 +95,31 @@ func TestHasPhaseOutput_translate_multiple_langs(t *testing.T) {
 
 func TestHasReport(t *testing.T) {
 	dir := t.TempDir()
-
-	// Non-existent dir
-	if hasReport(filepath.Join(dir, "nope")) {
-		t.Error("hasReport returns true for non-existent dir")
+	check := func(target string, want bool, what string) {
+		t.Helper()
+		if got := hasReport(target); got != want {
+			t.Errorf("hasReport = %v for %s, want %v", got, what, want)
+		}
 	}
 
-	// Empty dir
+	check(filepath.Join(dir, "nope"), false, "non-existent dir")
+
 	emptyDir := filepath.Join(dir, "empty")
-	if err := os.MkdirAll(emptyDir, 0750); err != nil {
-		t.Fatal(err)
-	}
-	if hasReport(emptyDir) {
-		t.Error("hasReport returns true for empty dir")
-	}
+	writeTestFiles(t, emptyDir)
+	check(emptyDir, false, "empty dir")
 
-	// Dir with files but no report.json (simulates interrupted phase)
+	// Files but no report.json simulates an interrupted phase.
 	subDir := filepath.Join(emptyDir, "input1")
-	if err := os.MkdirAll(subDir, 0750); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(subDir, "001.json"), []byte("{}"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if hasReport(emptyDir) {
-		t.Error("hasReport returns true for dir without report.json")
-	}
+	writeTestFiles(t, subDir, "001.json")
+	check(emptyDir, false, "dir without report.json")
 
-	// Dir with report.json in subdirectory (complete phase)
-	if err := os.WriteFile(filepath.Join(subDir, "report.json"), []byte("{}"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if !hasReport(emptyDir) {
-		t.Error("hasReport returns false for dir with report.json in subdirectory")
-	}
+	writeTestFiles(t, subDir, "report.json")
+	check(emptyDir, true, "dir with report.json in subdirectory")
 
-	// Dir with report.json directly (cut phase pattern)
+	// The cut phase writes report.json directly.
 	cutDir := filepath.Join(dir, "cut")
-	if err := os.MkdirAll(cutDir, 0750); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(cutDir, "report.json"), []byte("{}"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if !hasReport(cutDir) {
-		t.Error("hasReport returns false for dir with report.json directly")
-	}
+	writeTestFiles(t, cutDir, "report.json")
+	check(cutDir, true, "dir with report.json directly")
 }
 
 func TestPhaseName(t *testing.T) {

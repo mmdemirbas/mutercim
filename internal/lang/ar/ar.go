@@ -14,6 +14,7 @@
 package ar
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"unicode"
@@ -148,23 +149,49 @@ func (Profile) ReadingOrderFixup(regions []model.Region, currentOrder []string) 
 	return out
 }
 
+// rtlEntry is one region's id with the extents used to order it.
+type rtlEntry struct {
+	id               string
+	x1, y1           int
+	x2, y2           int
+	yCenter, xCenter int
+}
+
+type rtlRow struct{ items []rtlEntry }
+
+// sameRow reports whether either entry's y-center falls inside the other's y
+// range. This tolerates mild vertical misalignment without merging
+// clearly-separate rows.
+func sameRow(e, ref rtlEntry) bool {
+	return (e.yCenter >= ref.y1 && e.yCenter <= ref.y2) ||
+		(ref.yCenter >= e.y1 && ref.yCenter <= e.y2)
+}
+
+// groupRows places each entry in the first row whose first item it shares a
+// line with, or starts a new row.
+func groupRows(entries []rtlEntry) []rtlRow {
+	var rows []rtlRow
+	for _, e := range entries {
+		i := slices.IndexFunc(rows, func(r rtlRow) bool { return sameRow(e, r.items[0]) })
+		if i < 0 {
+			rows = append(rows, rtlRow{items: []rtlEntry{e}})
+			continue
+		}
+		rows[i].items = append(rows[i].items, e)
+	}
+	return rows
+}
+
 // reorderRTLRows takes Arabic-script region IDs and returns them sorted
 // into right-to-left rows: group by y-overlap, then within each row
 // sort by descending x-center (rightmost first).
 func reorderRTLRows(ids []string, byID map[string]model.Region) []string {
-	type entry struct {
-		id       string
-		x1, y1   int
-		x2, y2   int
-		yCenter  int
-		xCenter  int
-	}
-	entries := make([]entry, 0, len(ids))
+	entries := make([]rtlEntry, 0, len(ids))
 	for _, id := range ids {
 		r := byID[id]
 		// bbox is [x, y, width, height] in this codebase.
 		x1, y1, w, h := r.BBox[0], r.BBox[1], r.BBox[2], r.BBox[3]
-		entries = append(entries, entry{
+		entries = append(entries, rtlEntry{
 			id:      id,
 			x1:      x1,
 			y1:      y1,
@@ -179,30 +206,7 @@ func reorderRTLRows(ids []string, byID map[string]model.Region) []string {
 		return entries[i].yCenter < entries[j].yCenter
 	})
 
-	// Group into rows: two entries belong to the same row if either's
-	// y-center falls inside the other's y range. This tolerates mild
-	// vertical misalignment without merging clearly-separate rows.
-	type row struct{ items []entry }
-	var rows []row
-	for _, e := range entries {
-		placed := false
-		for i := range rows {
-			ref := rows[i].items[0]
-			if e.yCenter >= ref.y1 && e.yCenter <= ref.y2 {
-				rows[i].items = append(rows[i].items, e)
-				placed = true
-				break
-			}
-			if ref.yCenter >= e.y1 && ref.yCenter <= e.y2 {
-				rows[i].items = append(rows[i].items, e)
-				placed = true
-				break
-			}
-		}
-		if !placed {
-			rows = append(rows, row{items: []entry{e}})
-		}
-	}
+	rows := groupRows(entries)
 
 	// Within each row, sort right-to-left (descending x-center).
 	for i := range rows {
@@ -235,10 +239,7 @@ func isArabicCandidate(r model.Region) bool {
 		model.RegionTypeImage, model.RegionTypeMarginNote:
 		return false
 	}
-	if strings.TrimSpace(r.Text) == "" {
-		return false
-	}
-	return true
+	return strings.TrimSpace(r.Text) != ""
 }
 
 // Register installs the Arabic profile into the lang registry. Called

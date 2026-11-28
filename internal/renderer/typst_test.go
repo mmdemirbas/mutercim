@@ -134,7 +134,7 @@ func TestTypstRenderer_RealCompile(t *testing.T) {
 
 	tmp := t.TempDir()
 	typPath := filepath.Join(tmp, "book.typ")
-	if err := os.WriteFile(typPath, []byte(content), 0o644); err != nil {
+	if err := os.WriteFile(typPath, []byte(content), 0o600); err != nil {
 		t.Fatalf("write typ: %v", err)
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)

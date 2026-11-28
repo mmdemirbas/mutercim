@@ -56,29 +56,30 @@ func Init(opts InitOptions) (*Workspace, error) {
 		}
 	}
 
-	// Write config file atomically (write-to-tmp + rename)
-	config := generateConfig(sourceLangs, targetLangs)
-	tmpConfigPath := configPath + ".tmp"
-	if err := os.WriteFile(tmpConfigPath, []byte(config), 0o600); err != nil {
-		return nil, fmt.Errorf("write config: %w", err)
-	}
-	if err := os.Rename(tmpConfigPath, configPath); err != nil {
-		_ = os.Remove(tmpConfigPath)
-		return nil, fmt.Errorf("rename config: %w", err)
+	if err := writeFileAtomic(configPath, generateConfig(sourceLangs, targetLangs)); err != nil {
+		return nil, fmt.Errorf("config: %w", err)
 	}
 
 	// Scaffold example glossary file
 	glossaryPath := filepath.Join(root, "knowledge", "glossary.yaml")
-	tmpGlossaryPath := glossaryPath + ".tmp"
-	if err := os.WriteFile(tmpGlossaryPath, []byte(glossaryScaffold), 0o600); err != nil {
-		return nil, fmt.Errorf("write glossary scaffold: %w", err)
-	}
-	if err := os.Rename(tmpGlossaryPath, glossaryPath); err != nil {
-		_ = os.Remove(tmpGlossaryPath)
-		return nil, fmt.Errorf("rename glossary scaffold: %w", err)
+	if err := writeFileAtomic(glossaryPath, glossaryScaffold); err != nil {
+		return nil, fmt.Errorf("glossary scaffold: %w", err)
 	}
 
 	return &Workspace{Root: root}, nil
+}
+
+// writeFileAtomic writes content to a temporary file and renames it over path.
+func writeFileAtomic(path, content string) error {
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, []byte(content), 0o600); err != nil {
+		return fmt.Errorf("write: %w", err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("rename: %w", err)
+	}
+	return nil
 }
 
 func generateConfig(sourceLangs, targetLangs []string) string {

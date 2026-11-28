@@ -25,12 +25,9 @@ func TestNewToolWithBackend_dispatchesBackend(t *testing.T) {
 				}
 				return
 			}
-			if tool == nil {
-				t.Fatalf("expected non-nil tool for tool=%q backend=%q", tt.tool, tt.backend)
-			}
-			qari, ok := tool.(*QariTool)
+			qari, ok := tool.(*QariTool) // also fails on a nil tool
 			if !ok {
-				t.Fatalf("expected *QariTool, got %T", tool)
+				t.Fatalf("expected *QariTool for tool=%q backend=%q, got %T", tt.tool, tt.backend, tool)
 			}
 			if qari.Backend != tt.wantBackend {
 				t.Errorf("Backend = %q, want %q", qari.Backend, tt.wantBackend)

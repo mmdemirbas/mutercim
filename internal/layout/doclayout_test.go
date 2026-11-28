@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/mmdemirbas/mutercim/internal/model"
@@ -190,27 +191,10 @@ func TestDocLayoutTool_DetectRegions_Success(t *testing.T) {
 	if call.name != "docker" {
 		t.Errorf("call.name = %q, want %q", call.name, "docker")
 	}
-	// Check volume mount
-	wantMount := imgDir + ":/input"
-	foundMount := false
-	for _, arg := range call.args {
-		if arg == wantMount {
-			foundMount = true
-			break
-		}
-	}
-	if !foundMount {
+	if wantMount := imgDir + ":/input"; !slices.Contains(call.args, wantMount) {
 		t.Errorf("expected volume mount %s, args = %v", wantMount, call.args)
 	}
-	// Check container path
-	foundPath := false
-	for _, arg := range call.args {
-		if arg == "/input/156.png" {
-			foundPath = true
-			break
-		}
-	}
-	if !foundPath {
+	if !slices.Contains(call.args, "/input/156.png") {
 		t.Errorf("expected container path /input/156.png, args = %v", call.args)
 	}
 }

@@ -96,6 +96,19 @@ func buildInputPageMap(cfg *config.Config) map[string][]int {
 	return m
 }
 
+// indexImages maps page numbers to image paths and lists every page. maxPage
+// covers all available images, not a --pages subset, so filenames are
+// consistent regardless of the filtering.
+func indexImages(images []input.PageImage) (paths map[int]string, pages []int, maxPage int) {
+	paths = make(map[int]string, len(images))
+	for _, img := range images {
+		paths[img.PageNumber] = img.Path
+		pages = append(pages, img.PageNumber)
+		maxPage = max(maxPage, img.PageNumber)
+	}
+	return paths, pages, maxPage
+}
+
 func readOneInput(ctx context.Context, opts ReadOptions, stem string, pages []int) (PhaseResult, error) {
 	logger := opts.Logger
 	if logger == nil {
@@ -117,25 +130,10 @@ func readOneInput(ctx context.Context, opts ReadOptions, stem string, pages []in
 	}
 	logger.Info("found images", "count", len(images), "input", stem)
 
-	imageMap := make(map[int]string)
-	for _, img := range images {
-		imageMap[img.PageNumber] = img.Path
-	}
-
+	imageMap, allPages, maxPage := indexImages(images)
 	pagesToProcess := pages
 	if len(pagesToProcess) == 0 {
-		for _, img := range images {
-			pagesToProcess = append(pagesToProcess, img.PageNumber)
-		}
-	}
-
-	// Compute max page number from all available images (not the filtered subset)
-	// so filenames are consistent regardless of --pages filtering.
-	maxPage := 0
-	for _, img := range images {
-		if img.PageNumber > maxPage {
-			maxPage = img.PageNumber
-		}
+		pagesToProcess = allPages
 	}
 
 	if err := os.MkdirAll(readDir, 0750); err != nil {

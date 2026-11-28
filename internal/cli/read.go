@@ -255,17 +255,7 @@ func createProviderChain(models []config.ModelSpec, retryCfg config.RetryConfig,
 			continue
 		}
 
-		rpm := spec.RPM
-		if rpm == 0 {
-			rpm = defaultRPM(spec.Provider)
-		}
-
-		client := apiclient.NewClient(apiclient.ClientConfig{
-			Timeout:           clientTimeout(spec.Provider),
-			MaxRetries:        retryCfg.MaxAttempts,
-			BaseBackoff:       time.Duration(retryCfg.BackoffSeconds) * time.Second,
-			RequestsPerMinute: rpm,
-		}, logger)
+		client := newProviderClient(spec, retryCfg, logger)
 		clients = append(clients, client)
 
 		p, err := buildSingleProvider(spec, client, apiKey)
@@ -286,6 +276,20 @@ func createProviderChain(models []config.ModelSpec, retryCfg config.RetryConfig,
 	}
 
 	return provider.NewFailoverChain(providers, clients, 60*time.Second, logger, labels...), nil
+}
+
+// newProviderClient creates the HTTP client for one ModelSpec.
+func newProviderClient(spec config.ModelSpec, retryCfg config.RetryConfig, logger *slog.Logger) *apiclient.Client {
+	rpm := spec.RPM
+	if rpm == 0 {
+		rpm = defaultRPM(spec.Provider)
+	}
+	return apiclient.NewClient(apiclient.ClientConfig{
+		Timeout:           clientTimeout(spec.Provider),
+		MaxRetries:        retryCfg.MaxAttempts,
+		BaseBackoff:       time.Duration(retryCfg.BackoffSeconds) * time.Second,
+		RequestsPerMinute: rpm,
+	}, logger)
 }
 
 // buildSingleProvider creates one provider from a ModelSpec.
