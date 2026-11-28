@@ -1,4 +1,7 @@
-FROM texlive/texlive:TL2024-historic-minimal
+# Not pinned: Docker Hub has no versioned "-minimal" tags (the historic tags are
+# full installs, amd64 only), and tlmgr below installs from the current CTAN
+# release, which must match the base image's.
+FROM texlive/texlive:latest-minimal
 
 RUN tlmgr install \
     polyglossia \

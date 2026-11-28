@@ -214,7 +214,7 @@ Functions with high gocognit scores. All are orchestration functions whose compl
 | P3-13 | No release workflow — created release.yml                                     | `abd2c85` |
 | P3-14 | Docker workflow has no PR trigger — added                                     | `abd2c85` |
 | P3-15 | `pandoc/Dockerfile` uses floating `latest` tag — pinned                       | `abd2c85` |
-| P3-16 | `xelatex/Dockerfile` uses floating `latest` tag — pinned                      | `abd2c85` |
+| P3-16 | `xelatex/Dockerfile` floating `latest` tag: the pinned tag never existed, back to `latest-minimal` | `abd2c85`, reverted 2026-11-29 |
 | P3-18 | No coverage threshold in CI — added 50% threshold                             | `87429b3` |
 | P3-19 | `golangci-lint-action` uses `version: latest` — pinned                        | `abd2c85` |
 | P3-20 | Actions pinned by version tag — pinned to commit SHAs                         | `87429b3` |

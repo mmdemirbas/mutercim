@@ -22,6 +22,8 @@ jobs:
       packages: write
 
     strategy:
+      # One image failing must not hide what the others do.
+      fail-fast: false
       matrix:
         image:
           - poppler
