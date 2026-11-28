@@ -102,10 +102,10 @@ func TestFindProjectDir(t *testing.T) {
 	// and chdir into it. FindProjectDir should locate the directory.
 	tmp := t.TempDir()
 	projectDir := filepath.Join(tmp, "python-tools", "myhelper")
-	if err := os.MkdirAll(projectDir, 0o755); err != nil {
+	if err := os.MkdirAll(projectDir, 0o750); err != nil {
 		t.Fatalf("mkdir: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(projectDir, "pyproject.toml"), []byte("[project]\nname='x'\nversion='0'\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(projectDir, "pyproject.toml"), []byte("[project]\nname='x'\nversion='0'\n"), 0o600); err != nil {
 		t.Fatalf("write pyproject: %v", err)
 	}
 	origWD, _ := os.Getwd()
@@ -135,6 +135,39 @@ func TestFindProjectDir_AbsentReturnsEmpty(t *testing.T) {
 	}
 	if got := FindProjectDir("absent-tool"); got != "" {
 		t.Errorf("FindProjectDir for missing tool should return empty, got %q", got)
+	}
+}
+
+// assertEcho verifies the /echo endpoint works, which proves it is our server.
+func assertEcho(t *testing.T, srv *Server) {
+	t.Helper()
+	resp, err := srv.HTTPClient.Get(fmt.Sprintf("http://127.0.0.1:%d/echo?msg=phase2", srv.Port()))
+	if err != nil {
+		t.Fatalf("GET /echo: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("/echo returned status %d", resp.StatusCode)
+	}
+	var body struct {
+		Echo string `json:"echo"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if body.Echo != "phase2" {
+		t.Errorf("echo body = %q, want phase2", body.Echo)
+	}
+}
+
+// assertStopTwice stops the server and checks that a second Stop is a no-op.
+func assertStopTwice(t *testing.T, srv *Server) {
+	t.Helper()
+	if err := srv.Stop(context.Background()); err != nil {
+		t.Errorf("Stop: %v", err)
+	}
+	if err := srv.Stop(context.Background()); err != nil {
+		t.Errorf("second Stop: %v", err)
 	}
 }
 
@@ -168,32 +201,8 @@ func TestServer_StartStop_StdlibOnly(t *testing.T) {
 		t.Fatal("server should be ready after Start returns")
 	}
 
-	// Verify the /echo endpoint also works — proves it's our server.
-	resp, err := srv.HTTPClient.Get(fmt.Sprintf("http://127.0.0.1:%d/echo?msg=phase2", srv.Port()))
-	if err != nil {
-		t.Fatalf("GET /echo: %v", err)
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("/echo returned status %d", resp.StatusCode)
-	}
-	var body struct {
-		Echo string `json:"echo"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if body.Echo != "phase2" {
-		t.Errorf("echo body = %q, want phase2", body.Echo)
-	}
-
-	if err := srv.Stop(context.Background()); err != nil {
-		t.Errorf("Stop: %v", err)
-	}
-	// Stop is idempotent.
-	if err := srv.Stop(context.Background()); err != nil {
-		t.Errorf("second Stop: %v", err)
-	}
+	assertEcho(t, srv)
+	assertStopTwice(t, srv)
 	if srv.IsReady(ctx) {
 		t.Error("IsReady should return false after Stop")
 	}

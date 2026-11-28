@@ -133,15 +133,10 @@ func (s *Server) Stop(ctx context.Context) error {
 	s.stopped = true
 	s.mu.Unlock()
 
-	pgid, err := syscall.Getpgid(cmd.Process.Pid)
-	if err == nil {
-		// Send SIGTERM to the whole process group so the python server and
-		// any child processes exit. Fall back to single-process kill if
-		// pgid lookup fails (e.g. the process already exited).
-		_ = syscall.Kill(-pgid, syscall.SIGTERM)
-	} else {
-		_ = cmd.Process.Signal(syscall.SIGTERM)
-	}
+	// Send SIGTERM to the whole process group so the python server and any
+	// child processes exit.
+	pgid := processGroup(cmd.Process.Pid)
+	signalTree(cmd.Process, pgid, syscall.SIGTERM)
 
 	// Wait with a deadline so a stuck process doesn't block forever.
 	done := make(chan error, 1)
@@ -155,17 +150,34 @@ func (s *Server) Stop(ctx context.Context) error {
 		}
 	case <-time.After(5 * time.Second):
 		// Force-kill if SIGTERM didn't take.
-		if pgid != 0 {
-			_ = syscall.Kill(-pgid, syscall.SIGKILL)
-		} else {
-			_ = cmd.Process.Kill()
-		}
-		<-done
+		signalTree(cmd.Process, pgid, syscall.SIGKILL)
+		s.Logger.Warn("python server ignored SIGTERM and was killed", "error", <-done)
 	case <-ctx.Done():
 		return ctx.Err()
 	}
 	s.Logger.Info("python server stopped", "project", s.ProjectDir, "port", s.port)
 	return nil
+}
+
+// processGroup returns pid's process group, or 0 when it cannot be read (e.g.
+// the process already exited). Getpgid itself returns -1 then, and signalling
+// -(-1) would reach PID 1.
+func processGroup(pid int) int {
+	pgid, err := syscall.Getpgid(pid)
+	if err != nil {
+		return 0
+	}
+	return pgid
+}
+
+// signalTree signals the process group, or the process alone when the group is
+// unknown (pgid 0).
+func signalTree(p *os.Process, pgid int, sig syscall.Signal) {
+	if pgid > 0 {
+		_ = syscall.Kill(-pgid, sig)
+		return
+	}
+	_ = p.Signal(sig)
 }
 
 // IsReady checks the configured health endpoint once. Returns true when
