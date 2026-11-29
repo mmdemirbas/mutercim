@@ -155,6 +155,10 @@ if __name__ == "__main__":
     threading.Thread(target=load_model, daemon=True).start()
 
     port = int(os.environ.get("PORT", "8000"))
-    logger.info(f"starting server on port {port}")
+    # Loopback unless told otherwise: the API has no authentication, and the uv
+    # backend runs this file directly on the host. Only the Docker image widens
+    # it, and `docker run` publishes that port on 127.0.0.1.
+    host = os.environ.get("QARI_OCR_HOST", "127.0.0.1")
+    logger.info(f"starting server on {host}:{port}")
     # threaded=False: model is not thread-safe, one request at a time
-    app.run(host="0.0.0.0", port=port, threaded=False)
+    app.run(host=host, port=port, threaded=False)

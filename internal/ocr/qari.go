@@ -100,6 +100,18 @@ func (q *QariTool) startUV(ctx context.Context) error {
 	return nil
 }
 
+// qariRunArgs builds the `docker run` arguments. The port is published on
+// loopback only: the server has no authentication, and a bare "-p port:8000"
+// would offer it to every machine on the network.
+func qariRunArgs(port int, image string) []string {
+	return []string{
+		"run", "-d", "--rm",
+		"--name", qariContainerName,
+		"-p", fmt.Sprintf("127.0.0.1:%d:8000", port),
+		image,
+	}
+}
+
 // startDocker is the historical container-based start path. Behavior is
 // unchanged from the pre-Phase-2 implementation.
 //
@@ -138,14 +150,7 @@ func (q *QariTool) startDocker(ctx context.Context) error {
 		q.port = port
 
 		slog.Info("starting qari-ocr container", "port", port, "image", q.DockerImage, "attempt", attempt+1)
-		args := []string{
-			"run", "-d", "--rm",
-			"--name", qariContainerName,
-			"-p", fmt.Sprintf("%d:8000", port),
-			q.DockerImage,
-		}
-
-		out, err := exec.CommandContext(ctx, "docker", args...).CombinedOutput() //nolint:gosec // G204: docker is a fixed binary; args are constructed by internal callers
+		out, err := exec.CommandContext(ctx, "docker", qariRunArgs(port, q.DockerImage)...).CombinedOutput() //nolint:gosec // G204: docker is a fixed binary; args are constructed by internal callers
 		if err != nil {
 			lastStartErr = fmt.Errorf("docker run qari-ocr: %w\noutput: %s", err, string(out))
 			slog.Warn("docker run failed, retrying with new port", "port", port, "attempt", attempt+1, "error", err)
@@ -212,7 +217,7 @@ func (q *QariTool) IsReady(ctx context.Context) bool {
 	if q.port == 0 {
 		return false
 	}
-	url := fmt.Sprintf("http://localhost:%d/health", q.port)
+	url := fmt.Sprintf("http://127.0.0.1:%d/health", q.port)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return false
@@ -280,7 +285,7 @@ func (q *QariTool) RecognizeRegions(ctx context.Context, imagePath string, regio
 		return nil, fmt.Errorf("close multipart writer: %w", err)
 	}
 
-	url := fmt.Sprintf("http://localhost:%d/ocr/regions", q.port)
+	url := fmt.Sprintf("http://127.0.0.1:%d/ocr/regions", q.port)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, body)
 	if err != nil {
 		return nil, fmt.Errorf("create request: %w", err)
@@ -353,7 +358,7 @@ func (q *QariTool) RecognizeFullPage(ctx context.Context, imagePath string) (*Re
 		return nil, fmt.Errorf("close multipart writer: %w", err)
 	}
 
-	url := fmt.Sprintf("http://localhost:%d/ocr", q.port)
+	url := fmt.Sprintf("http://127.0.0.1:%d/ocr", q.port)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, body)
 	if err != nil {
 		return nil, fmt.Errorf("create request: %w", err)

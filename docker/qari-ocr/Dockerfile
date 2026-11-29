@@ -15,5 +15,8 @@ RUN python -c "from transformers import Qwen2VLForConditionalGeneration, AutoPro
 
 COPY server.py /app/server.py
 WORKDIR /app
+# Docker forwards to the container's own interface, so the server cannot stay on
+# loopback in here. The host side is limited by `docker run -p 127.0.0.1:...`.
+ENV QARI_OCR_HOST=0.0.0.0
 EXPOSE 8000
 ENTRYPOINT ["python", "server.py"]
