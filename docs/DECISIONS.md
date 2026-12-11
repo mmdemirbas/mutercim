@@ -520,3 +520,35 @@ surya is a fallback that hasn't seen recent use.
 
 Removal of docker/doclayout-yolo/ deferred per "add, prove, defer"
 principle until the user runs both backends side-by-side and chooses.
+
+## Owner decisions after the 2026-12-11 evaluation
+
+Context: `notes/2026-12-11-degerlendirme/` (evaluation of the 2026-05-12 direction).
+
+- **Input: scanned and born-digital PDFs are both first-class.** A born-digital
+  PDF's extra information (text layer, fonts, vector graphics) is used when
+  present; a scanned PDF must work without it. Replaces the implicit "every
+  PDF is a scan" assumption in the code.
+- **Output: page-faithful and layout-preserving by default, with configurable
+  relaxation.** Output page N corresponds to input page N and each region keeps
+  its position and size. Where that is impossible or unreasonable (text that
+  cannot fit, RTL→LTR column order), the user chooses how far the output may
+  relax, down to today's reflow. Supersedes "both modes, strict-PDF + reflow,
+  per input" (2026-05-12): reflow becomes the most relaxed level of one mode.
+- **Cloud models may be used for gold-set measurement** as a ceiling reference,
+  not as the production path. Available through ajans: Antigravity (Gemini) and
+  Claude sessions. The pipeline's `allow_cloud` gate is unchanged.
+- **Hardware: M1 Max, 64 GB** (confirmed).
+
+Open design questions the layout decision raises, to settle in a spike:
+- the relaxation ladder and its order: shrink the font down to a floor → use
+  free space next to the region → reflow within the page → continue on an
+  extra page (breaks page faithfulness);
+- mirroring RTL pages for LTR output (column order, alignment) as an option;
+- page background: born-digital → drop text objects, keep graphics; scanned →
+  erase text inside regions (fill or inpaint) or rebuild a clean page with the
+  ornaments cropped from the scan;
+- placement engine: PyMuPDF, Typst (measure/place) or HTML/Chromium. The
+  single-image prototype of 2026-12-11 used Chromium with a common-font-size fit.
+
+Status: DECIDED (owner, 2026-12-11).
