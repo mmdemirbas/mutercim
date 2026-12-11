@@ -49,3 +49,6 @@ notes/spike/
 
 # Local data that must not enter git (gold-set pages, crops, reference texts)
 /arsiv/
+
+# Python
+__pycache__/

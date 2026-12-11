@@ -1,0 +1,183 @@
+"""Pins the gold-set normalisation, merge and metrics on small hand-made cases.
+
+    uv run --with pytest --with rapidfuzz --with pillow pytest eval/altin
+"""
+
+from __future__ import annotations
+
+import pytest
+
+from merge import disagreements, kind, region_text
+from norm import canonical, strip_harakat
+from score import masked_reference, match_regions, order_score, score_page, score_text, hyp_form
+from textfile import parse_blocks
+
+PBUH = "ﷺ"  # ﷺ
+RADI = "﵁"  # ﵁
+
+
+# --- normalisation -----------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "raw, want",
+    [
+        ("١٥٣٠", "1530"),  # Arabic-Indic digits
+        ("۱۲", "12"),  # Extended Arabic-Indic digits
+        ("كنـــز", "كنز"),  # tatweel
+        ("ﻻ", "لا"),  # lam-alif presentation form
+        ("ﺍﻟ", "ال"),  # isolated / initial forms
+        (PBUH, PBUH),  # honorific kept, not spelled out
+        ("﴿قال﴾", "﴿قال﴾"),  # ornate brackets kept
+        ("(خ ٦٦٣٩ ، م)", "(خ6639،م)"),  # spaces at punctuation and digits
+        ("رأى  رجل\nرؤيا", "رأى رجل رؤيا"),  # whitespace runs and line breaks
+        ("a – b", "a-b"),  # dash forms
+        ("ى ي ة ه أ ا", "ى ي ة ه أ ا"),  # letters are not folded
+    ],
+)
+def test_canonical_cases(raw: str, want: str) -> None:
+    assert canonical(raw) == want
+
+
+def test_canonical_composes_nfc() -> None:
+    assert canonical("آ") == "آ"  # alif + madda -> آ
+
+
+def test_strip_harakat_keeps_letters_and_honorifics() -> None:
+    assert strip_harakat("أَصَبْتَ " + PBUH + " اللّٰهِ") == "أصبت " + PBUH + " الله"
+
+
+# --- text blocks ---------------------------------------------------------------
+
+def test_parse_blocks_keeps_order_and_skips_blank_lines() -> None:
+    assert parse_blocks("### r02\nb\n\n### r01\na\nc\n") == {"r02": ["b"], "r01": ["a", "c"]}
+
+
+# --- merge -----------------------------------------------------------------------
+
+def test_disagreements_flag_single_words() -> None:
+    base = "قال رسول الله ﷺ لسعد"
+    other = "قال رسول اللهِ ﷺ لسعيد"
+    got = [(base[s:e], o) for s, e, o in disagreements(base, other)]
+    assert got == [("الله", "اللهِ"), ("لسعد", "لسعيد")]
+
+
+def test_disagreements_record_missing_and_extra_words() -> None:
+    base = "أ ب ج"
+    assert [(s, e, o) for s, e, o in disagreements(base, "أ ج")] == [(2, 3, "")]
+    assert [(s, e, o) for s, e, o in disagreements(base, "أ ب د ج")] == [(4, 4, "د")]
+
+
+def test_disagreements_ignore_line_breaks() -> None:
+    assert disagreements("أ ب\nج", "أ\nب ج") == []
+
+
+@pytest.mark.parametrize(
+    "a, b, want",
+    [
+        ("النذركفارته", "النذر كفارته", "spacing"),
+        ("أَصَبْتمْ", "أَصَبْتُمْ", "harakat"),
+        ("﵃", "﵄", "honorific"),
+        ("ح", "حم", "letters"),
+        ("[?][?]", "وَلَمَّا", "unread"),
+    ],
+)
+def test_kind(a: str, b: str, want: str) -> None:
+    assert kind(a, b) == want
+
+
+def test_region_text_canonicalises_each_line() -> None:
+    assert region_text(["١٥٣٠) أَصَبْتَ", "", "  بَعْضَاً "]) == "1530)أَصَبْتَ\nبَعْضَاً"
+
+
+# --- metrics ---------------------------------------------------------------------
+
+def _score(ref: str, hyp: str, disputes: list[dict] | None = None, harakat: bool = True):
+    return score_text(masked_reference(ref, disputes or [], harakat), hyp_form(hyp, harakat))
+
+
+def test_identical_text_scores_zero() -> None:
+    t = _score("قال رسول الله", "قال رسول الله")
+    assert (t.errors, t.chars) == (0, 13)
+
+
+def test_one_wrong_letter_is_one_edit() -> None:
+    t = _score("حرف الألف", "حرز الألف")
+    assert (t.errors, t.chars) == (1, 9)
+
+
+def test_missing_haraka_counts_only_with_harakat() -> None:
+    assert _score("أَصَبْتُمْ", "أَصَبْتمْ").errors == 1
+    assert _score("أَصَبْتُمْ", "أَصَبْتمْ", harakat=False).errors == 0
+
+
+def test_disputed_span_is_left_out() -> None:
+    ref = "أ ب ج"
+    dispute = [{"start": 2, "end": 3, "kind": "letters"}]
+    t = _score(ref, "أ س ج", dispute)
+    assert (t.errors, t.chars) == (0, 2)  # "ب" and its spaces neither counted nor charged
+
+
+def test_harakat_dispute_still_counts_without_harakat() -> None:
+    ref = "أ بَ ج"
+    dispute = [{"start": 2, "end": 4, "kind": "harakat"}]
+    assert _score(ref, "أ س ج", dispute).errors == 0
+    assert _score(ref, "أ س ج", dispute, harakat=False).errors == 1
+
+
+def test_insertion_at_an_empty_dispute_is_left_out() -> None:
+    ref = "أ ج"
+    dispute = [{"start": 2, "end": 2, "kind": "letters"}]
+    assert _score(ref, "أ د ج", dispute).errors == 0
+    assert _score(ref, "أ د ج").errors == 2  # without the dispute: "د" and a space
+
+
+def test_honorific_accuracy_and_false_glyphs() -> None:
+    ref = f"النبي {PBUH} وأبو بكر {RADI}"
+    t = _score(ref, f"النبي {PBUH} وأبو بكر")
+    assert (t.hon_ok, t.hon_total, t.hon_false) == (1, 2, 0)
+    t = _score("قال له", f"قال {PBUH} له")
+    assert (t.hon_total, t.hon_false) == (0, 1)
+
+
+def test_spelled_out_honorific_is_a_miss() -> None:
+    t = _score(f"النبي {PBUH}", "النبي صلى الله عليه وسلم")
+    assert (t.hon_ok, t.hon_total) == (0, 1)
+
+
+def test_order_score_counts_agreeing_pairs() -> None:
+    ref = [{"id": f"r{i}", "type": "body", "order": i} for i in (1, 2, 3)]
+    same = [{"id": f"r{i}", "order": i} for i in (1, 2, 3)]
+    swapped = [{"id": "r1", "order": 1}, {"id": "r2", "order": 3}, {"id": "r3", "order": 2}]
+    m = match_regions(ref, same)
+    assert order_score(ref, same, m) == (3, 3)
+    assert order_score(ref, swapped, match_regions(ref, swapped)) == (2, 3)
+
+
+def test_order_score_ignores_header_and_page_number() -> None:
+    ref = [{"id": "h", "type": "header", "order": 1}, {"id": "b", "type": "body", "order": 2},
+           {"id": "p", "type": "page-number", "order": 3}]
+    out = [{"id": "p", "order": 1}, {"id": "b", "order": 2}, {"id": "h", "order": 3}]
+    assert order_score(ref, out, match_regions(ref, out)) == (0, 0)
+
+
+def test_match_regions_by_box_when_ids_differ() -> None:
+    ref = [{"id": "r1", "box": [0, 0, 100, 100]}, {"id": "r2", "box": [0, 200, 100, 300]}]
+    out = [{"box": [0, 190, 100, 300]}, {"box": [5, 5, 100, 100]}]
+    assert match_regions(ref, out) == {"r1": 1, "r2": 0}
+
+
+def test_page_counts_unmatched_regions_both_ways() -> None:
+    reference = {"page": "p", "regions": [
+        {"id": "r1", "type": "body", "order": 1, "box": [0, 0, 10, 10], "text": "أب", "disputes": []},
+        {"id": "r2", "type": "body", "order": 2, "box": [0, 20, 10, 30], "text": "جد", "disputes": []},
+    ]}
+    ps = score_page(reference, [{"id": "r1", "order": 1, "text": "أب"}, {"id": "x", "order": 2, "text": "هـو"}])
+    assert ps.unmatched_ref == ["r2"] and ps.unmatched_out == 1
+    assert (ps.with_h.errors, ps.with_h.chars) == (4, 4)  # 2 deleted + 2 inserted ("هـو" loses its tatweel)
+
+
+def test_space_next_to_a_disputed_word_is_left_out() -> None:
+    ref = "حرف الياء الأنغاس"
+    dispute = [{"start": 10, "end": 17, "kind": "letters"}]
+    t = _score(ref, "حرف الياء", dispute)
+    assert (t.errors, t.chars) == (0, 9)
