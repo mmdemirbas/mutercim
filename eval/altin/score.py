@@ -4,7 +4,7 @@
 # ///
 """Score a reader's output against the gold-set references.
 
-    uv run eval/altin/score.py ARSIV READER_DIR [--pages P...] [--json OUT]
+    uv run eval/altin/score.py ARSIV READER_DIR [--pages P...] [--json OUT] [--reader-name NAME]
 
 READER_DIR holds one file per page: PAGE_ID.txt (### region blocks, ids as in
 the reference; textfile.py) or PAGE_ID.json ({"regions": [{"id"?, "type"?,
@@ -234,6 +234,14 @@ class PageScore:
     order: tuple[int, int] = (0, 0)
     unmatched_ref: list[str] = field(default_factory=list)
     unmatched_out: int = 0
+    built: bool = False  # the reader is one of the sources this page's reference was merged from
+
+
+def builders(reference: dict) -> set[str]:
+    """The sources a reference's text was merged from (not the witness, which
+    only adds candidates to disputes)."""
+    src = reference.get("sources") or {}
+    return {src[k] for k in ("base", "other") if src.get(k)}
 
 
 def score_page(reference: dict, output: list[dict]) -> PageScore:
@@ -268,26 +276,32 @@ def main() -> int:
     ap.add_argument("reader", type=Path)
     ap.add_argument("--pages", nargs="*")
     ap.add_argument("--json", type=Path)
+    ap.add_argument("--reader-name", help="the reader's source name (glyph, claude, gemini, ...); default: the "
+                    "reader directory's name. A page whose reference this reader helped build is flagged.")
     a = ap.parse_args()
     refs = sorted((a.arsiv / "reference").glob("*.json"))
     pages = a.pages or [p.stem for p in refs]
+    reader = a.reader_name or a.reader.resolve().name
     rows, total_w, total_n, order, missing = [], Tally(), Tally(), [0, 0], []
     for pid in pages:
         found = [p for p in (a.reader / f"{pid}.txt", a.reader / f"{pid}.json") if p.exists()]
         if not found:
             missing.append(pid)
             continue
-        ps = score_page(json.loads((a.arsiv / "reference" / f"{pid}.json").read_text()), load_output(found[0]))
+        reference = json.loads((a.arsiv / "reference" / f"{pid}.json").read_text())
+        ps = score_page(reference, load_output(found[0]))
+        ps.built = reader in builders(reference)
         rows.append(ps)
         total_w.add(ps.with_h)
         total_n.add(ps.without_h)
         order[0] += ps.order[0]
         order[1] += ps.order[1]
-    print(f"{'page':<12} {'chars':>6} {'CER':>7} {'CER-nh':>7} {'honorific':>10} {'false':>5} {'order':>7}  unmatched")
+    print(f"{'page':<12} {'chars':>6} {'CER':>7} {'CER-nh':>7} {'honorific':>10} {'false':>5} {'order':>7}  unmatched / flag")
     for ps in rows:
         o = ps.order[0] / ps.order[1] if ps.order[1] else None
         hon = f"{ps.with_h.hon_ok}/{ps.with_h.hon_total}"
         um = ",".join(ps.unmatched_ref) + (f" +{ps.unmatched_out} extra" if ps.unmatched_out else "")
+        um += "  BUILT-BY-READER" if ps.built else ""
         print(f"{ps.page:<12} {ps.with_h.chars:>6} {_pct(ps.with_h.cer):>7} {_pct(ps.without_h.cer):>7} {hon:>10} "
               f"{ps.with_h.hon_false:>5} {_pct(o):>7}  {um}")
     o = order[0] / order[1] if order[1] else None
@@ -295,16 +309,22 @@ def main() -> int:
           f"{total_w.hon_ok}/{total_w.hon_total:<5} {total_w.hon_false:>5} {_pct(o):>7}")
     if missing:
         print("missing:", " ".join(missing))
+    built = [ps.page for ps in rows if ps.built]
+    if built:
+        print(f"BUILT-BY-READER: {reader} is a source of the reference on {len(built)} of {len(rows)} pages "
+              f"({' '.join(built)}). Where it agreed with the other source its text was accepted unchecked, "
+              f"so its score there is an upper bound, not a clean measurement.")
     if a.json:
         a.json.write_text(json.dumps({
             "pages": [{"page": p.page, "chars": p.with_h.chars, "cer": p.with_h.cer, "cer_noharakat": p.without_h.cer,
                        "honorific_ok": p.with_h.hon_ok, "honorific_total": p.with_h.hon_total,
                        "honorific_false": p.with_h.hon_false, "order_agree": p.order[0], "order_pairs": p.order[1],
+                       "built_by_reader": p.built,
                        "unmatched_reference": p.unmatched_ref, "unmatched_output": p.unmatched_out} for p in rows],
             "all": {"chars": total_w.chars, "cer": total_w.cer, "cer_noharakat": total_n.cer,
                     "honorific_ok": total_w.hon_ok, "honorific_total": total_w.hon_total,
                     "honorific_false": total_w.hon_false, "order_agree": order[0], "order_pairs": order[1]},
-            "missing": missing}, indent=1))
+            "reader": reader, "missing": missing}, indent=1))
     return 0
 
 

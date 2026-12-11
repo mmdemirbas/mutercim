@@ -220,7 +220,7 @@ U+06D6-U+06ED (Quranic marks, including the ayah-end ۝).
 ## Metrics (`score.py`)
 
 ```
-uv run eval/altin/score.py arsiv/altin-set <reader dir> [--pages ...] [--json out.json]
+uv run eval/altin/score.py arsiv/altin-set <reader dir> [--pages ...] [--json out.json] [--reader-name NAME]
 ```
 
 - **CER** (with harakat): edit distance between canonical reference and
@@ -238,6 +238,11 @@ uv run eval/altin/score.py arsiv/altin-set <reader dir> [--pages ...] [--json ou
   not count, edits inside them are free, and so are insertions touching them
   (a mask-aware edit distance; `align()` in `score.py`). A `harakat` dispute is
   left out of CER only.
+- **Readers that built a page are flagged.** The reader's source name (the
+  reader directory's name, or `--reader-name`) is checked against each page's
+  `sources`; a page it was merged from is marked `BUILT-BY-READER` in the
+  table, `built_by_reader` in `--json`, and a closing line says its score
+  there is an upper bound (see Limits).
 - Unmatched reference region: all its characters count as deleted. Unmatched
   output region: all its characters count as inserted.
 
@@ -258,8 +263,9 @@ Scoring each page's base source against its own reference, disputes left out
 text outside disputes, so the run checks the plumbing (regions, canonical
 form, masks, matching), not the reader. Before two fixes it did not: an empty
 dispute let the aligner charge the words after it, and a space beside a
-disputed word was charged; both are now covered by tests. The race in step 2
-scores readers that built none of this.
+disputed word was charged; both are now covered by tests. Both runs are
+flagged `BUILT-BY-READER` on every page, as they should be; see Limits for
+which reader can be scored cleanly where.
 
 ## Rebuild
 
@@ -285,9 +291,12 @@ reading the owner's file only.
   included.
 - Two sources per page, both models or model-adjacent for Riyaz (Claude and
   Gemini). Where both read a haraka the same wrong way, nothing flags it.
-- For the race, Claude and Gemini helped build the Riyaz reference and the
-  glyph reader built the Anfas one: score each only on the book it did not
-  build, or treat its score there as an upper bound.
+- **No page scores Claude cleanly.** Claude was a source on all ten pages
+  (Anfas: glyph reader + Claude; Riyaz: Claude + Gemini). Where Claude agreed
+  with the other source its text was accepted unchecked, so a Claude score on
+  this set is an upper bound on every page. Gemini can be scored cleanly on
+  the six Anfas pages; the glyph reader only on the Riyaz pages, which it
+  cannot read. `score.py` flags every page a reader helped build.
 - `lines/` boxes merge lines whose harakat touch; dispute crops therefore cut
   a strip at the line's proportional position, with half a line of margin.
 - Page images are rendered (Anfas, 300 dpi gray) or native (Riyaz, 632 ppi
