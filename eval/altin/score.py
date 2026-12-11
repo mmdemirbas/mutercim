@@ -4,7 +4,10 @@
 # ///
 """Score a reader's output against the gold-set references.
 
-    uv run eval/altin/score.py ARSIV READER_DIR [--pages P...] [--json OUT] [--reader-name NAME]
+    uv run eval/altin/score.py ARSIV READER_DIR [--pages P...] [--json OUT] [--ref DIR]
+
+The references are ARSIV/final/ (apply.py: the owner's answers applied, what he
+left open still disputed); --ref reference scores against merge.py's output.
 
 READER_DIR holds one file per page: PAGE_ID.txt (### region blocks, ids as in
 the reference; textfile.py) or PAGE_ID.json ({"regions": [{"id"?, "type"?,
@@ -278,8 +281,12 @@ def main() -> int:
     ap.add_argument("--json", type=Path)
     ap.add_argument("--reader-name", help="the reader's source name (glyph, claude, gemini, ...); default: the "
                     "reader directory's name. A page whose reference this reader helped build is flagged.")
+    ap.add_argument("--ref", default="final",
+                    help="reference directory under ARSIV: final (after apply.py, default) or reference (merge.py's)")
     a = ap.parse_args()
-    refs = sorted((a.arsiv / "reference").glob("*.json"))
+    if not (a.arsiv / a.ref).is_dir():
+        raise SystemExit(f"no {a.arsiv / a.ref}: run eval/altin/apply.py {a.arsiv} first")
+    refs = sorted((a.arsiv / a.ref).glob("*.json"))
     pages = a.pages or [p.stem for p in refs]
     reader = a.reader_name or a.reader.resolve().name
     rows, total_w, total_n, order, missing = [], Tally(), Tally(), [0, 0], []
@@ -288,7 +295,7 @@ def main() -> int:
         if not found:
             missing.append(pid)
             continue
-        reference = json.loads((a.arsiv / "reference" / f"{pid}.json").read_text())
+        reference = json.loads((a.arsiv / a.ref / f"{pid}.json").read_text())
         ps = score_page(reference, load_output(found[0]))
         ps.built = reader in builders(reference)
         rows.append(ps)
