@@ -557,4 +557,5 @@ Status: DECIDED (owner, 2026-12-11).
 
 Measurement code lives in `eval/altin/` (uv scripts, not called by the
 pipeline); its page images and reference texts live in the git-ignored
-`arsiv/altin-set/`, because both books are copyrighted. See `eval/altin/README.md`.
+`arsiv/altin-set/`: page renders are large, and the books themselves stay out
+of git like `example/`. See `eval/altin/README.md`.
