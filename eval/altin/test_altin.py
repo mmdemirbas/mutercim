@@ -32,6 +32,10 @@ RADI = "﵁"  # ﵁
         ("رأى  رجل\nرؤيا", "رأى رجل رؤيا"),  # whitespace runs and line breaks
         ("a – b", "a-b"),  # dash forms
         ("ى ي ة ه أ ا", "ى ي ة ه أ ا"),  # letters are not folded
+        ("وَلاَ", "وَلَا"),  # a mark after the alif of lam-alif goes to the lam
+        ("إلاَّ", "إلَّا"),  # shadda and fatha both move (NFC orders them)
+        ("قولاً", "قولاً"),  # tanwin stays after the alif
+        ("لأَنْ", "لأَنْ"),  # a mark on a hamza alif stays
     ],
 )
 def test_canonical_cases(raw: str, want: str) -> None:

@@ -11,7 +11,11 @@ Every text is compared in its canonical form. The rules, in order:
 4. Digits: Arabic-Indic (U+0660-0669) and Extended Arabic-Indic (U+06F0-06F9)
    become ASCII 0-9. A wrong digit still counts; its script does not.
 5. Dash forms (U+2010-2015, U+2212) become "-".
-6. Whitespace: every run (line breaks included) becomes one space, and a space
+6. Lam-alif: a vowel mark or shadda typed after the bare alif of a lam-alif
+   (لاَ) moves onto the lam (لَا). The ligature draws the mark in one place, so
+   the print cannot tell the two spellings apart. Tanwin stays where it is
+   (ـاً and ـًا look different), and marks after أ إ آ stay with the hamza.
+7. Whitespace: every run (line breaks included) becomes one space, and a space
    next to punctuation or between a digit and a non-digit is removed, so
    "(خ ٦٦٣٩ ، م)" and "(خ6639،م)" compare equal. Leading and trailing space
    is removed.
@@ -88,13 +92,33 @@ def _is_digit(c: str) -> bool:
     return "0" <= c <= "9"
 
 
+LAM_ALIF_MARKS = frozenset("\u064e\u064f\u0650\u0651\u0652")  # fatha damma kasra shadda sukun
+
+
+def _lam_alif(items: Tagged) -> Tagged:
+    """Rule 6: ل ا <marks> -> ل <marks> ا when the lam carries no mark."""
+    out = list(items)
+    i = 0
+    while i + 2 < len(out):
+        if out[i][0] == "\u0644" and out[i + 1][0] == "\u0627" and out[i + 2][0] in LAM_ALIF_MARKS:
+            k = i + 2
+            while k < len(out) and out[k][0] in LAM_ALIF_MARKS:
+                k += 1
+            out[i + 1 : k] = out[i + 2 : k] + [out[i + 1]]
+            i = k
+        else:
+            i += 1
+    return out
+
+
 def canonical_tagged(items: Iterable[tuple[str, object]]) -> Tagged:
-    """Rules 1-6 over tagged characters; each output character keeps the tag
+    """Rules 1-7 over tagged characters; each output character keeps the tag
     of the input character it came from."""
     folded: Tagged = []
     for c, t in _nfc(list(items)):
         for x in _fold(c):
             folded.append((x, t))
+    folded = _lam_alif(folded)
     out: Tagged = []
     for c, t in folded:  # collapse whitespace runs
         if c == " " and (not out or out[-1][0] == " "):

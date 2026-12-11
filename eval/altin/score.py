@@ -42,7 +42,7 @@ from pathlib import Path
 
 import numpy as np
 
-from norm import GAP, HONORIFICS, canonical, canonical_tagged, strip_harakat_tagged
+from norm import GAP, HONORIFICS, canonical_tagged, strip_harakat_tagged
 from textfile import read_blocks
 
 UNORDERED = {"header", "page-number", "separator"}
@@ -183,7 +183,7 @@ def match_regions(ref: list[dict], hyp: list[dict]) -> dict[str, int]:
     overlap of at least 0.5 among the regions still free."""
     out: dict[str, int] = {}
     used: set[int] = set()
-    by_id = {h.get("id"): i for i, h in enumerate(hyp) if h.get("id")}
+    by_id: dict[str, int] = {h["id"]: i for i, h in enumerate(hyp) if h.get("id")}
     for r in ref:
         if r["id"] in by_id:
             out[r["id"]] = by_id[r["id"]]
