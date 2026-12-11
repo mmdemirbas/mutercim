@@ -6,4 +6,5 @@ summary = "Altın set kararları: telefondan gözden geçirme sayfası (127.0.0.
 intent = "run"
 lifecycle = "service"
 port = 5470
+phone_links = true
 health = { path = "/" }
