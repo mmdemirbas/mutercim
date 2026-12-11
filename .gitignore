@@ -46,3 +46,6 @@ quality-findings.md
 # which contains downloaded models, uv venvs, generated PDFs, and
 # test outputs — measured in GBs, never appropriate for git.
 notes/spike/
+
+# Local data that must not enter git (gold-set pages, crops, reference texts)
+/arsiv/
