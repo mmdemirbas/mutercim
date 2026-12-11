@@ -118,6 +118,12 @@ tasks:
       - uv lock --project python-tools/qari-ocr --check
       - uv lock --project python-tools/doclayout-yolo --check
 
+  eval:altin:test:
+    desc: Run the gold-set scorer and merge tests (eval/altin)
+    cmds:
+      - command -v uv >/dev/null 2>&1 || (echo "uv not installed — see https://docs.astral.sh/uv/#installation" && exit 1)
+      - uv run --with pytest --with rapidfuzz --with pillow --with numpy pytest -q -p no:cacheprovider eval/altin
+
   run:
     desc: Run mutercim passing the arguments
     deps: [ build ]

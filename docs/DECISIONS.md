@@ -552,3 +552,9 @@ Open design questions the layout decision raises, to settle in a spike:
   single-image prototype of 2026-12-11 used Chromium with a common-font-size fit.
 
 Status: DECIDED (owner, 2026-12-11).
+
+## Gold set for the reading race (2026-12-12)
+
+Measurement code lives in `eval/altin/` (uv scripts, not called by the
+pipeline); its page images and reference texts live in the git-ignored
+`arsiv/altin-set/`, because both books are copyrighted. See `eval/altin/README.md`.

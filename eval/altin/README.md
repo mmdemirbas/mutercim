@@ -1,0 +1,294 @@
+# Gold set (altın set) for the reading race
+
+A reference document: what the first gold set is, how it was built, how to
+score a reader against it. Step 1 of the plan in
+`notes/2026-12-11-degerlendirme/degerlendirme.md` ("Ne ekleyelim, hangi
+sırayla?"); step 2, the race between readers, uses it.
+
+Built 2026-12-12. Ten pages, every reference text from two independent
+sources, every disagreement kept as a dispute for the owner to decide.
+
+## Where things are
+
+| What | Where | In git |
+|---|---|---|
+| Code, tests, this file | `eval/altin/` | yes |
+| Page images, region boxes, crops, source texts, references, dispute crops, Antigravity's raw output, scores | `arsiv/altin-set/` in the main checkout | no (`/arsiv/` is ignored; neither book's pages or text may enter git) |
+| Scratch | `~/dev/mmdemirbas/atolye/tmp/altin-set/` | no |
+
+`eval/` is new: `python-tools/` holds tools the Go pipeline calls, while this is
+measurement that the pipeline never runs.
+
+Layout of `arsiv/altin-set/`:
+
+```
+pages/<page>.png              page image (Anfas: 300 dpi render; Riyaz: native 632 ppi 1-bit scan)
+regions/<page>.json           region annotation (schema below)
+crops/<page>/<region>.png     region crops; <region>-b<k>.png reading bands
+lines/<page>.json             line boxes from the ink profile (bands only; merged lines happen)
+sources/glyph/<page>.txt      source: PDF glyph ids (Anfas)       + .meta.json glyphs per route
+sources/claude/<page>.txt     source: Claude's reading of the crops (all ten pages)
+sources/gemini/<page>.txt     source: Gemini via Antigravity (Riyaz), see "Gemini" below
+antigravity/                  the hand-off: BRIEF.md, regions.md, in/ crops, out/ raw output
+riyaz-ar/riyaz-ar-{1,2}.txt   witness text (see "Third source")
+reference/<page>.json         merged reference with disputes
+disputes/<page>/dNNN.png      crop of the printed line holding each dispute
+scores/*.json                 sanity scores
+```
+
+## The ten pages
+
+| Page id | Book, PDF page (printed) | Why |
+|---|---|---|
+| `anfas1-200` | Anfas1.pdf p.200 (٢٠٥) | Mandatory: two-column block of sayings with full harakat above a commentary; the page the May spike's reference got wrong |
+| `anfas2-569` | Anfas2.pdf p.569 (٥٧٢) | Plain commentary: one full-page prose block, 29 lines, 25 honorific glyphs |
+| `anfas1-011` | Anfas1.pdf p.11 (١٦) | Front matter: two-line section title, hadith quotes in the Quran face inside ﴿﴾, numbered footnotes under a rule |
+| `anfas2-400` | Anfas2.pdf p.400 (٤٠٣) | Section start: a one-line section heading in Koufi 20 pt, then sayings in two columns and their sources |
+| `anfas1-389` | Anfas1.pdf p.389 (٣٩٤) | Densest harakat in the book (0.65 marks per letter in the saying lists), 17 sayings in two columns |
+| `anfas1-305` | Anfas1.pdf p.305 (٣١٠) | Most varied honorifics (ﷺ ×12, ﵃ ×5, ﵁, ﵇) and a Quran verse in ﴿﴾ with its sura reference |
+| `riyaz-116` | Riyaz p.116 (١١٦) | Standard page: hadith 157-158 with harakat, a gloss, eight footnotes under a rule |
+| `riyaz-121` | Riyaz p.121 (١٢١) | Opens باب ١٧ mid-page (two-line heading), verses in ﴿﴾ with sura refs, hadith 168, footnotes |
+| `riyaz-130` | Riyaz p.130 (١٣٠) | Opens باب ٢٣ at the top; almost all Quran verses (eight quotations), ayah-end glyphs, footnotes with ﷾ |
+| `riyaz-139` | Riyaz p.139 (١٣٩) | Footnote-heavy: nine footnotes fill the lower half under a long hadith |
+
+The Anfas pages were picked by per-page features read from the PDF (faces,
+sizes, honorific glyph ids, mark density; `atolye/tmp/altin-set/cand.py`),
+then looked at. The Riyaz pages were picked from contact sheets of all 761
+pages at 20 dpi and a closer look at eight candidates.
+
+## Region schema (`regions/<page>.json`)
+
+```json
+{"page": "anfas1-200", "image": "pages/anfas1-200.png", "dpi": 300,
+ "source": {"file": "example/Anfas1.pdf", "page": 200, "kind": "born-digital"},
+ "regions": [{"id": "r01", "type": "header", "order": 1, "box": [490, 640, 1965, 725]}]}
+```
+
+- `box`: `[x0, y0, x1, y1]` in page-image pixels.
+- `type`: `header` (running head), `page-number`, `heading` (chapter, باب or
+  section title; added to the brief's list because section starts are one of
+  the layouts asked for), `matn` (hadith or saying block), `verse` (standalone
+  verse block; none on these pages: every verse is inline), `body`,
+  `footnote`, `separator` (rules, asterisk lines; no text), `other`.
+- `order`: reading order. A two-column saying block is two `matn` regions,
+  right column first. Separators carry an order for layout but are not text.
+
+Boxes were drawn by hand from the page images, snapped to line positions (for
+Anfas from the PDF's glyph boxes, for Riyaz from the ink profile).
+
+## Text files
+
+Every source and every reader output uses one plain-text form (`textfile.py`):
+
+```
+### r01
+first printed line of region r01
+### r02
+...
+```
+
+One block per region id, one line per printed line. A reader can instead
+write `PAGE.json` with `{"regions": [{"id"?, "type"?, "order", "box"?, "text"}]}`;
+the scorer matches its regions by id, else by box overlap (IoU >= 0.5).
+
+## Sources
+
+### Anfas: PDF glyph ids + Claude
+
+Source 1 is `glyph_source.py`: it imports `print_text.py` from
+`11111-hadis/hadis-book/scripts` read-only (no bytecode written; that repo's
+`git status` stayed clean) and runs its glyph-id table and line speller over
+every annotated region. `print_text.py` itself reads only the saying lists,
+so the adapter fills what its table does not cover; each glyph's route is
+counted in `sources/glyph/<page>.meta.json`:
+
+| Face | Route |
+|---|---|
+| Traditional Arabic (regular), and bold digits/brackets | `print_text.GLYPHS` by glyph id |
+| AGA Arabesque | `HONORIFICS` in the adapter: 72 ﷺ, 87 ﵁, 88 ﵇, 92 ﵃, 12 ﴿, 11 ﴾, read off outlines rendered at 900 dpi |
+| Al-QuranAlKareem | `print_text.QURAN_RUNS` if listed, else `[?]` |
+| Traditional Arabic Bold (letters), Monotype Koufi, Times, Arial | the PDF text layer's code points, words split at geometric gaps |
+
+Source 2 is Claude reading the region crops at full resolution. Order kept
+independence: all six Anfas pages were read and saved before the glyph source
+was run on any of them.
+
+### Riyaz: Claude + Gemini (Antigravity)
+
+Source 1 is Claude reading the crops. Source 2 is Gemini 4 Carbon through the
+owner's Antigravity agent (`agy` provider on the ajans board, delegation
+`01M9KH6JFEGDX1E4JE6CKS1K13`), given the region crops and
+`antigravity/BRIEF.md` (exactly as printed, harakat kept, no normalisation,
+printed line breaks, one block per region, no OCR tools or web, stay in its
+directory). Its four files are older than Claude's four (file times
+00:55-01:00 vs 00:59-01:00, each Gemini page earlier than the same Claude
+page), so neither saw the other.
+
+`sources/gemini/` is `antigravity/out/` with one change: the brief's
+honorific list lacked ﷾, so Gemini wrote the glyph as `[سبحانه وتعالى]` as
+the brief told it to; those three spots are written as ﷾ (U+FDFE). The raw
+output stays in `antigravity/out/`.
+
+### Third source for hadith text: a witness
+
+`riyaz-ar/riyaz-ar-1.txt` is text extracted (`textutil`) from
+`ilim/hadis/Riyaz Kitap/Riyaz AR/Riyaz AR 1.doc` in the owner's Drive: a
+digital Riyad as-Salihin with partial harakat and spelled-out honorifics;
+where it came from before the Drive is not recorded. It is not a source of
+the reference. For a `letters` or `honorific` dispute inside a `matn` region,
+`merge.py --witness` adds its wording at that spot (harakat stripped, located
+by alignment) as an extra candidate. On these pages it added one
+(`riyaz-139`: يجئ for يَجِيءَ / يَجِىءَ).
+
+## Merge and disputes (`merge.py`)
+
+Both sources are put in canonical form (below) line by line and compared word
+by word. Agreement is accepted. A disagreement is not resolved: the reference
+keeps the base source's text at that spot (glyph for Anfas, Claude for Riyaz)
+and records a dispute:
+
+```json
+{"id": "d004", "start": 112, "end": 117, "line": 1, "kind": "harakat",
+ "candidates": {"glyph": "...", "claude": "..."}, "crop": "disputes/anfas1-200/d004.png",
+ "group": "<candidates sorted, joined>"}
+```
+
+Offsets are into the region's `text` (canonical lines joined by `\n`). Kinds:
+`spacing` (same characters, split differently), `harakat` (same letters),
+`honorific` (same letters apart from honorific glyphs), `unread` (one source
+wrote `[?]`, so the other stands alone there), `letters` (everything else,
+including a missing word). Disputes with identical candidates share a `group`:
+one decision for the owner, applied to all of them.
+
+### Disagreements per page
+
+| Page | Disputes | Decisions (groups) | Kinds | Reference chars inside disputes |
+|---|---|---|---|---|
+| anfas1-200 | 15 | 12 | spacing 7, harakat 5, letters 3 | 5.9% |
+| anfas2-569 | 31 | 5 | harakat 28, letters 2, honorific 1 | 11.9% |
+| anfas1-011 | 5 | 5 | unread 2, letters 1, harakat 1, spacing 1 | 12.5% |
+| anfas2-400 | 10 | 10 | letters 5, harakat 4, spacing 1 | 7.9% |
+| anfas1-389 | 13 | 10 | harakat 7, letters 6 | 7.5% |
+| anfas1-305 | 17 | 9 | harakat 6, honorific 5, letters 4, spacing 1, unread 1 | 6.0% |
+| riyaz-116 | 4 | 4 | harakat 4 | 1.3% |
+| riyaz-121 | 11 | 5 | harakat 10, letters 1 | 3.0% |
+| riyaz-130 | 4 | 3 | harakat 3, unread 1 | 0.7% |
+| riyaz-139 | 7 | 5 | harakat 6, letters 1 | 2.0% |
+| **all** | **117** | **68** | | |
+
+What the Anfas disputes are, by cause (read from the lists, not counted per
+cause):
+
+- The Allah ligature: the glyph table spells it اللّٰه (shadda + dagger alif),
+  Claude wrote الله. 27 of the 31 disputes on `anfas2-569`, 37 across the six
+  Anfas pages; one decision per spelling pair.
+- Text-layer route errors on the bold and Koufi faces: final م dropped
+  (حم → ح, علوم → علو), ه read as ى or و (هق → ىق, صححه → صححو), ف read as غ in
+  the running head (الأنغاس), spaces inside bold words (ص ححه).
+- Quran-face runs the glyph table does not list: `[?]`, so on `anfas1-011`
+  the two hadith quotes and the gloss inside one of them, and on `anfas1-305`
+  the Yusuf 22 verse, rest on Claude's reading alone (`unread`).
+- Real reading differences: missing or extra harakat on single words
+  (أَصَبْتمْ / أَصَبْتُمْ, يحِبَّهُ / يُحِبُّهُ, عَشَائِرُكُم / عَشَائِرِكُم).
+- Honorific 92: Claude read ﵄ (anhuma) from context (two people named); the
+  glyph's outline at 900 dpi reads رضي الله عنهم, ﵃. Six spots, one decision.
+
+The Riyaz disputes are almost all one haraka: whether اللهِ carries a kasra
+(Gemini noted it sits low, near the next line), kasra under إلا, final
+harakat. Letters: ى vs ي in يجيء and أي (Gemini says the print is dotless in
+`riyaz-121` footnote ٦).
+
+## Normalisation (`norm.py`, the one place)
+
+1. Unicode NFC.
+2. Presentation forms (U+FB50-U+FDFF, U+FE70-U+FEFF) folded with NFKC one
+   character at a time, except honorifics (U+FD40-FD4F, ﷺ ﷻ ﷾ ﷿, U+0610-0613),
+   ornate brackets ﴿﴾ and ﷽, which stay as they are.
+3. Tatweel removed.
+4. Digits: Arabic-Indic and Extended Arabic-Indic become ASCII.
+5. Dashes (U+2010-2015, U+2212) become `-`.
+6. Lam-alif: a vowel mark or shadda after the bare alif of لا moves onto the
+   lam (لاَ → لَا); the print cannot tell them apart. Tanwin and marks after
+   أ إ آ stay.
+7. Whitespace: runs (line breaks included) become one space; a space next to
+   punctuation or between a digit and a non-digit is removed.
+
+Not folded: hamza forms, ى/ي, ة/ه, quote styles, the Arabic comma.
+"Harakat" for CER-without-harakat: U+064B-U+065F, U+0670 (dagger alif),
+U+06D6-U+06ED (Quranic marks, including the ayah-end ۝).
+
+## Metrics (`score.py`)
+
+```
+uv run eval/altin/score.py arsiv/altin-set <reader dir> [--pages ...] [--json out.json]
+```
+
+- **CER** (with harakat): edit distance between canonical reference and
+  output, divided by the reference character count, summed over regions and
+  pages.
+- **CER-noharakat**: the same after removing harakat on both sides.
+- **Honorifics**: reference honorific glyphs the alignment pairs with the same
+  glyph, out of all; plus the count of honorific glyphs in the output where
+  the reference has none. A spelled-out honorific counts as a miss.
+- **Order**: over all pairs of matched text regions (not header, page number
+  or separator), the share whose relative order in the output agrees with the
+  reference (a Kendall-tau agreement rate). 1.0 = same order; n/a with fewer
+  than two such regions.
+- **Disputes are left out**: their characters and the spaces next to them do
+  not count, edits inside them are free, and so are insertions touching them
+  (a mask-aware edit distance; `align()` in `score.py`). A `harakat` dispute is
+  left out of CER only.
+- Unmatched reference region: all its characters count as deleted. Unmatched
+  output region: all its characters count as inserted.
+
+Tests: `task eval:altin:test` (40 cases pinning each normalisation rule, the
+dispute finder and each metric on hand-made strings).
+
+## Sanity run
+
+Scoring each page's base source against its own reference, disputes left out
+(`arsiv/altin-set/scores/`):
+
+| Reader | Pages | Chars scored | CER | CER-noharakat | Honorifics | Order |
+|---|---|---|---|---|---|---|
+| glyph source | 6 Anfas | 7,837 | 0.00% | 0.00% | 74/74, 0 false | 1.00 |
+| Claude | 4 Riyaz | 9,527 | 0.00% | 0.00% | 25/25, 0 false | 1.00 |
+
+0.00% is what this run should give: the base source supplies the reference
+text outside disputes, so the run checks the plumbing (regions, canonical
+form, masks, matching), not the reader. Before two fixes it did not: an empty
+dispute let the aligner charge the words after it, and a space beside a
+disputed word was charged; both are now covered by tests. The race in step 2
+scores readers that built none of this.
+
+## Rebuild
+
+```
+A=arsiv/altin-set
+uv run eval/altin/crop.py $A <page> [--band-lines N]
+uv run eval/altin/glyph_source.py $A ~/dev/mmdemirbas/11111-hadis/hadis-book/scripts anfas1-200 ...
+uv run eval/altin/merge.py $A <anfas page> --base glyph --other claude
+uv run eval/altin/merge.py $A <riyaz page> --base claude --other gemini --witness $A/riyaz-ar/riyaz-ar-1.txt
+uv run eval/altin/score.py $A <reader dir>
+```
+
+The Anfas PDFs come from `example/` (identical by SHA-1 to the copies in
+11111-hadis). The Riyaz images were taken with
+`pdfimages -png -f N -l N "<Drive>/ilim/hadis/Riyazu's-Sâlihîn Şerhi 160x240.pdf"`,
+reading the owner's file only.
+
+## Limits and open points
+
+- Disputes are undecided. The owner's decisions (a phone review page over
+  `reference/*.json` and `disputes/`) are the next step; until then the
+  reference text inside a dispute is the base source's version, `[?]`
+  included.
+- Two sources per page, both models or model-adjacent for Riyaz (Claude and
+  Gemini). Where both read a haraka the same wrong way, nothing flags it.
+- For the race, Claude and Gemini helped build the Riyaz reference and the
+  glyph reader built the Anfas one: score each only on the book it did not
+  build, or treat its score there as an upper bound.
+- `lines/` boxes merge lines whose harakat touch; dispute crops therefore cut
+  a strip at the line's proportional position, with half a line of margin.
+- Page images are rendered (Anfas, 300 dpi gray) or native (Riyaz, 632 ppi
+  1-bit). Box coordinates are in those pixels.
