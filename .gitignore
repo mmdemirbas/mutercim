@@ -52,3 +52,6 @@ notes/spike/
 
 # Python
 __pycache__/
+
+# Scratch (working files that need not survive)
+/tmp/
