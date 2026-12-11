@@ -1,4 +1,4 @@
-"""Pins the review step: decisions, the answer file, applying answers.
+"""Pins the review step: decisions, the answer file, applying answers, the server.
 
     uv run --with pytest pytest eval/altin/test_review.py
 """
@@ -9,6 +9,8 @@ import json
 import os
 import subprocess
 import sys
+import threading
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -220,3 +222,57 @@ def test_a_crash_mid_write_keeps_the_previous_file(tmp_path, monkeypatch):
         s.set("p/2", "candidate", "b")
     assert s.path.read_bytes() == before
     assert [p.name for p in tmp_path.iterdir() if p.suffix == ".tmp"] == []
+
+
+# --- the server -------------------------------------------------------------------
+
+@pytest.fixture
+def server(tmp_path):
+    from review import serve
+
+    arsiv = make_arsiv(tmp_path, [allah_region()])
+    httpd = serve(arsiv, 0)
+    t = threading.Thread(target=httpd.serve_forever, daemon=True)
+    t.start()
+    yield f"http://127.0.0.1:{httpd.server_address[1]}", arsiv
+    httpd.shutdown()
+    httpd.server_close()
+
+
+def _post(url: str, body: dict, headers: dict | None = None) -> tuple[int, dict]:
+    req = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json", **(headers or {})})
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read())
+
+
+def test_server_binds_loopback_only(server):
+    url, _ = server
+    assert url.startswith("http://127.0.0.1:")
+
+
+def test_quick_taps_on_the_server_lose_no_update(server):
+    url, arsiv = server
+    with urllib.request.urlopen(url + "/api/decisions") as r:
+        decs = json.loads(r.read())["decisions"]
+    allah, other = sorted(decs, key=lambda d: -len(d["members"]))
+    taps = [{"id": allah["id"], "answer": "candidate", "text": ALLAH_PLAIN},
+            {"id": other["id"], "answer": "unsure"}] * 10
+    with ThreadPoolExecutor(8) as ex:
+        codes = [c for c, _ in ex.map(lambda b: _post(url + "/api/answer", b), taps)]
+    assert codes == [200] * 20
+    saved = AnswerStore(arsiv / "answers.json").load()
+    assert saved[allah["id"]]["text"] == ALLAH_PLAIN and saved[other["id"]]["answer"] == "unsure"
+
+
+def test_server_refuses_bad_answers_and_foreign_origins(server):
+    url, _ = server
+    with urllib.request.urlopen(url + "/api/decisions") as r:
+        dec = json.loads(r.read())["decisions"][0]
+    assert _post(url + "/api/answer", {"id": dec["id"], "answer": "candidate", "text": "غيره"})[0] == 400
+    assert _post(url + "/api/answer", {"id": "nope", "answer": "unsure"})[0] == 400
+    assert _post(url + "/api/answer", {"id": dec["id"], "answer": "unsure"}, {"Origin": "https://evil.example"})[0] == 403
+    with pytest.raises(urllib.error.HTTPError):
+        urllib.request.urlopen(url + "/crop/../answers.json")

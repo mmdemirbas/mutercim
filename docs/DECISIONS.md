@@ -559,3 +559,5 @@ Measurement code lives in `eval/altin/` (uv scripts, not called by the
 pipeline); its page images and reference texts live in the git-ignored
 `arsiv/altin-set/`: page renders are large, and the books themselves stay out
 of git like `example/`. See `eval/altin/README.md`.
+
+The owner settles gold-set disputes on a phone page served by `./ctl review` (ajans service, port 5470, loopback); `eval/altin/apply.py` writes `arsiv/altin-set/final/`, which `score.py` reads. mutercim gains `ajans.toml` and `ctl` for this one service.

@@ -31,7 +31,9 @@ sources/claude/<page>.txt     source: Claude's reading of the crops (all ten pag
 sources/gemini/<page>.txt     source: Gemini via Antigravity (Riyaz), see "Gemini" below
 antigravity/                  the hand-off: BRIEF.md, regions.md, in/ crops, out/ raw output
 riyaz-ar/riyaz-ar-{1,2}.txt   witness text (see "Third source")
-reference/<page>.json         merged reference with disputes
+reference/<page>.json         merged reference with disputes (merge.py)
+answers.json                  the owner's answers to the decisions (review page)
+final/<page>.json             the reference score.py reads: answers applied (apply.py)
 disputes/<page>/dNNN.png      crop of the printed line holding each dispute
 scores/*.json                 sanity scores
 ```
@@ -198,6 +200,41 @@ The Riyaz disputes are almost all one haraka: whether اللهِ carries a kasra
 harakat. Letters: ى vs ي in يجيء and أي (Gemini says the print is dotless in
 `riyaz-121` footnote ٦).
 
+## The owner's decisions (`review.py`, `apply.py`)
+
+The 68 decisions are settled by the owner on his phone, then applied.
+
+**Review page.** `./ctl review` (the ajans board starts it as a service,
+`ajans.toml`) runs `review.py` on 127.0.0.1:5470 over the main checkout's
+`arsiv/altin-set`; the board reaches it over the tailnet. One screen per
+decision (`decisions.py`: one dispute group on one page, id
+`<page>/<sha1(group)[:10]>`), all text in Turkish: the line crop (a 3x strip
+centred on the spot's estimated place, the whole line, a zoom sheet), the
+context, each reading in Scheherazade New (or Amiri) with the differing
+letters highlighted, and a "Fark nerede?" box naming each differing letter
+and its marks (şedde, küçük elif, esre ...) with the letter shown alone at
+64 px. Choices: one button per reading, "Başka..." (type the form; a mark
+palette and a letter-by-letter breakdown help), "Emin değilim". A source that
+wrote `[?]` is shown but cannot be chosen. The fonts are not in git: the
+server reads them from `~/Library/Fonts` (or `/Library/Fonts`) when the page
+asks for `font/scheherazade.ttf` or `font/amiri.ttf`, so the phone needs
+neither installed.
+
+**Answers** (`answers.py`) go to `answers.json` on every tap: under a thread
+lock and an flock, written to a temporary file in the same folder and renamed
+over the old one, so a crash mid-write leaves the previous answers whole and
+two quick taps cannot lose an update. The page sends one answer at a time, in
+tap order, and moves on only when the Mac has confirmed the save.
+
+**Apply** (`uv run eval/altin/apply.py arsiv/altin-set`, or the button on the
+page's last screen) writes `final/<page>.json` from `reference/` and the
+answers, and prints how many decisions and disputes were settled. A chosen
+reading or typed form replaces every member of the group (in canonical form;
+open disputes' offsets are moved to match); "Emin değilim", no answer, or a
+reading that is no longer a candidate leave the spot disputed and out of
+scoring. `reference/` is never changed, so a re-run starts from the same
+input; with no answers `final/` equals `reference/`.
+
 ## Normalisation (`norm.py`, the one place)
 
 1. Unicode NFC.
@@ -220,7 +257,7 @@ U+06D6-U+06ED (Quranic marks, including the ayah-end ۝).
 ## Metrics (`score.py`)
 
 ```
-uv run eval/altin/score.py arsiv/altin-set <reader dir> [--pages ...] [--json out.json] [--reader-name NAME]
+uv run eval/altin/score.py arsiv/altin-set <reader dir> [--pages ...] [--json out.json] [--reader-name NAME] [--ref final|reference]
 ```
 
 - **CER** (with harakat): edit distance between canonical reference and
@@ -246,8 +283,12 @@ uv run eval/altin/score.py arsiv/altin-set <reader dir> [--pages ...] [--json ou
 - Unmatched reference region: all its characters count as deleted. Unmatched
   output region: all its characters count as inserted.
 
-Tests: `task eval:altin:test` (40 cases pinning each normalisation rule, the
-dispute finder and each metric on hand-made strings).
+Tests: `task eval:altin:test`. `test_altin.py` (40 cases) pins each
+normalisation rule, the dispute finder and each metric on hand-made strings;
+`test_review.py` (25) pins decisions and their Turkish mark names, applying
+answers (groups, offsets, inserted and deleted words, stale answers, the real
+set reproduced with no answers), the answer file under concurrent threads,
+processes and HTTP taps, a crash mid-write, and the server's refusals.
 
 ## Sanity run
 
@@ -275,6 +316,8 @@ uv run eval/altin/crop.py $A <page> [--band-lines N]
 uv run eval/altin/glyph_source.py $A ~/dev/mmdemirbas/11111-hadis/hadis-book/scripts anfas1-200 ...
 uv run eval/altin/merge.py $A <anfas page> --base glyph --other claude
 uv run eval/altin/merge.py $A <riyaz page> --base claude --other gemini --witness $A/riyaz-ar/riyaz-ar-1.txt
+./ctl review                                  # the owner answers on his phone
+uv run eval/altin/apply.py $A                 # final/ from reference/ + answers.json
 uv run eval/altin/score.py $A <reader dir>
 ```
 
@@ -285,10 +328,8 @@ reading the owner's file only.
 
 ## Limits and open points
 
-- Disputes are undecided. The owner's decisions (a phone review page over
-  `reference/*.json` and `disputes/`) are the next step; until then the
-  reference text inside a dispute is the base source's version, `[?]`
-  included.
+- Until the owner answers, the reference text inside a dispute is the base
+  source's version, `[?]` included; it is masked, not scored.
 - Two sources per page, both models or model-adjacent for Riyaz (Claude and
   Gemini). Where both read a haraka the same wrong way, nothing flags it.
 - **No page scores Claude cleanly.** Claude was a source on all ten pages

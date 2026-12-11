@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Altın set kararları</title>
+<style>
+@font-face { font-family: "Scheherazade New"; src: url("font/scheherazade.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "Amiri"; src: url("font/amiri.ttf") format("truetype"); font-display: block; }
+:root {
+  --ink: #1d1d1f; --muted: #6e6e73; --line: #d2d2d7; --bg: #f5f5f7; --card: #fff;
+  --accent: #0a66c2; --accent-ink: #fff; --diff: #ffd666; --diff-edge: #d48806; --ok: #1a7f37; --warn: #b42318;
+  --pad-l: max(16px, env(safe-area-inset-left)); --pad-r: max(16px, env(safe-area-inset-right));
+  --ar-font: "Scheherazade New", "Amiri", serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
+button { font: inherit; min-height: 44px; min-width: 44px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); padding: 8px 12px; cursor: pointer; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button:disabled { opacity: .45; }
+.ar { font-family: var(--ar-font); direction: rtl; unicode-bidi: isolate; overflow-wrap: anywhere; }
+.diff { background: var(--diff); box-shadow: 0 2px 0 var(--diff-edge); border-radius: 3px; }
+
+header.top { position: sticky; top: 0; z-index: 5; background: rgba(245,245,247,.96);
+  padding: calc(env(safe-area-inset-top) + 6px) var(--pad-r) 6px var(--pad-l); border-bottom: 1px solid var(--line); }
+.toprow { display: flex; align-items: center; gap: 10px; }
+.prog { flex: 1; min-width: 0; }
+.prog-text { font-weight: 600; font-variant-numeric: tabular-nums; }
+.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 3px; }
+.bar i { display: block; height: 100%; background: var(--ok); width: 0; }
+#saveState { font-size: 13px; color: var(--muted); white-space: nowrap; }
+#saveState.err { color: var(--warn); font-weight: 600; }
+.errbar { display: none; margin-top: 6px; padding: 8px 10px; border-radius: 10px; background: #fde8e7; color: var(--warn);
+  align-items: center; gap: 8px; }
+.errbar.on { display: flex; }
+.errbar span { flex: 1; }
+
+main { padding: 12px var(--pad-r) calc(env(safe-area-inset-bottom) + 92px) var(--pad-l); max-width: 720px; margin: 0 auto; }
+.meta { color: var(--muted); font-size: 14px; margin: 0 0 8px; }
+.meta b { color: var(--ink); }
+h2 { font-size: 20px; margin: 4px 0 10px; }
+h3 { font-size: 15px; text-transform: none; color: var(--muted); margin: 18px 0 8px; font-weight: 600; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+
+.crop { margin: 0; }
+.crop button { display: block; width: 100%; padding: 0; border: 1px solid var(--line); background: #fff; overflow: hidden; }
+.strip { position: relative; overflow: hidden; }
+.strip img { display: block; width: 300%; max-width: none; }
+.whole img { display: block; width: 100%; }
+.cap { font-size: 13px; color: var(--muted); margin: 4px 2px 10px; }
+.ctx { font-size: 26px; line-height: 2; margin: 0; }
+.ctx mark { background: var(--diff); border-radius: 3px; }
+
+.cand { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 10px; }
+.cand.chosen { border-color: var(--ok); }
+.cand-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.badge { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: var(--ink); color: #fff; font-weight: 700; }
+.src { color: var(--muted); font-size: 14px; flex: 1; min-width: 0; }
+.chosen-tag { color: var(--ok); font-weight: 600; font-size: 14px; }
+.cand .ar { font-size: 44px; line-height: 2.1; margin: 4px 0 0; }
+.cand .ar.long { font-size: 30px; line-height: 2; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.note-empty, .note-unread { color: var(--muted); font-style: italic; margin: 8px 0 2px; }
+
+.diffs { display: grid; gap: 10px; }
+.drow { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.drow p { margin: 0 0 6px; }
+.dcols { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.dcol { border-radius: 10px; background: var(--bg); padding: 6px 8px; text-align: center; }
+.dcol .glyph { font-family: var(--ar-font); font-size: 64px; line-height: 2.3; direction: rtl; min-height: 2.3em; }
+.dcol .glyph.none { font-family: inherit; font-size: 16px; color: var(--muted); display: grid; place-items: center; }
+.dcol .lab { font-weight: 700; }
+.dcol .names { font-size: 15px; }
+
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choices button { min-height: 52px; font-weight: 600; }
+.choices button.on { background: var(--ok); color: #fff; border-color: var(--ok); }
+.choices .wide { grid-column: 1 / -1; }
+.linkish { background: none; border: none; color: var(--accent); padding: 8px 0; text-align: start; }
+
+nav.bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; gap: 10px;
+  padding: 8px var(--pad-r) calc(env(safe-area-inset-bottom) + 8px) var(--pad-l);
+  background: rgba(245,245,247,.96); border-top: 1px solid var(--line); }
+nav.bottom button { flex: 1; min-height: 48px; }
+
+.sheet { position: fixed; inset: 0; z-index: 20; background: var(--bg); display: flex; flex-direction: column; }
+.sheet[hidden] { display: none; }
+.sheet-head { display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top) + 6px) var(--pad-r) 6px var(--pad-l);
+  border-bottom: 1px solid var(--line); }
+.sheet-head h2 { flex: 1; margin: 0; font-size: 17px; }
+.sheet-body { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch;
+  padding: 12px var(--pad-r) calc(env(safe-area-inset-bottom) + 16px) var(--pad-l); }
+.zoomtools { display: flex; gap: 8px; margin-bottom: 8px; }
+.zoombox { overflow: auto; border: 1px solid var(--line); background: #fff; max-height: calc(100vh - 200px); }
+.zoombox img { display: block; max-width: none; }
+.fulltext { font-size: 34px; line-height: 2.1; }
+.list button { display: flex; width: 100%; text-align: start; gap: 10px; align-items: center; margin-bottom: 6px; }
+.list .n { font-variant-numeric: tabular-nums; color: var(--muted); width: 2.2em; }
+.list .t { flex: 1; min-width: 0; }
+.list .s { font-size: 13px; }
+.s.done { color: var(--ok); } .s.unsure { color: #9a6700; } .s.none { color: var(--muted); }
+
+.typed-preview { font-size: 52px; line-height: 2.1; min-height: 1.2em; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 0 10px; margin: 0 0 8px; }
+textarea { width: 100%; font-family: var(--ar-font); font-size: 30px; line-height: 1.8; direction: rtl; padding: 6px 10px;
+  border-radius: 12px; border: 1px solid var(--line); resize: vertical; }
+.palette { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 10px 0; }
+.palette button { padding: 4px 2px; display: grid; justify-items: center; line-height: 1.1; }
+.palette .m { font-family: var(--ar-font); font-size: 30px; line-height: 1.7; }
+.palette .nm { font-size: 12px; }
+.fills { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.breakdown { list-style: none; padding: 0; margin: 8px 0; }
+.breakdown li { display: flex; gap: 12px; align-items: center; border-bottom: 1px solid var(--line); padding: 2px 0; }
+.breakdown .g { font-family: var(--ar-font); font-size: 40px; width: 64px; text-align: center; direction: rtl; }
+.sheet-actions { display: flex; gap: 8px; margin-top: 10px; }
+.sheet-actions button { flex: 1; min-height: 50px; }
+.counts { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 17px; }
+.counts b { font-variant-numeric: tabular-nums; text-align: end; }
+.members .panel .ctx { font-size: 22px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="toprow">
+    <button id="listBtn" aria-label="Tüm kararların listesi">Liste</button>
+    <div class="prog"><div class="prog-text" id="progText">…</div><div class="bar"><i id="barFill"></i></div></div>
+    <span id="saveState" aria-live="polite"></span>
+  </div>
+  <div class="errbar" id="errbar" role="alert"><span id="errText"></span><button id="retryBtn">Tekrar dene</button></div>
+</header>
+<main id="main"><p>Yükleniyor…</p></main>
+<nav class="bottom">
+  <button id="prevBtn">‹ Önceki</button>
+  <button id="nextBtn">Sonraki ›</button>
+</nav>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true">
+  <div class="sheet-head"><h2 id="sheetTitle"></h2><button id="sheetClose">Kapat</button></div>
+  <div class="sheet-body" id="sheetBody"></div>
+</div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const MARKS = [
+  ["َ", "üstün"], ["ِ", "esre"], ["ُ", "ötre"], ["ّ", "şedde"],
+  ["ْ", "sükûn"], ["ً", "iki üstün"], ["ٍ", "iki esre"], ["ٌ", "iki ötre"],
+  ["ٰ", "küçük elif"], ["ٓ", "med"], ["ٔ", "hemze üstte"], ["ٕ", "hemze altta"],
+];
+const LONG = 60;
+let D = [], A = {}, cur = 0, pending = null, font = "scheherazade";
+
+async function load() {
+  const r = await fetch("api/decisions", {cache: "no-store"});
+  const j = await r.json();
+  D = j.decisions; A = j.answers || {};
+  const h = parseInt(location.hash.slice(1), 10);
+  if (h >= 1 && h <= D.length + 1) cur = h - 1;
+  else { const k = D.findIndex((d) => !A[d.id]); cur = k < 0 ? D.length : k; }
+  render();
+}
+
+function go(i) {
+  i = Math.max(0, Math.min(D.length, i));
+  if (("#" + (i + 1)) !== location.hash) location.hash = "#" + (i + 1);
+  else { cur = i; render(); }
+}
+window.addEventListener("hashchange", () => {
+  const h = parseInt(location.hash.slice(1), 10);
+  if (h >= 1 && h <= D.length + 1) { cur = h - 1; closeSheet(); render(); }
+});
+
+function answeredCount() { return D.filter((d) => A[d.id]).length; }
+
+function header() {
+  const n = answeredCount();
+  $("progText").textContent = cur < D.length ? `Karar ${cur + 1} / ${D.length} · ${n} cevaplı` : `Son · ${n} / ${D.length} cevaplı`;
+  $("barFill").style.width = (100 * n / Math.max(1, D.length)) + "%";
+  $("prevBtn").disabled = cur === 0;
+  $("nextBtn").textContent = cur >= D.length - 1 ? (cur >= D.length ? "Başa dön" : "Bitir ›") : "Sonraki ›";
+}
+
+function segHtml(segs) {
+  return segs.map(([t, d]) => d ? `<span class="diff">${esc(t)}</span>` : esc(t)).join("");
+}
+
+function answerLabel(d, a) {
+  if (!a) return "";
+  if (a.answer === "unsure") return "emin değilim";
+  if (a.answer === "typed") return "başka: " + a.text;
+  const c = d.candidates.find((c) => c.text === a.text);
+  return c ? c.label + " seçildi" : "seçim artık adaylarda yok";
+}
+
+function render() {
+  header();
+  window.scrollTo(0, 0);
+  if (cur >= D.length) return renderEnd();
+  const d = D[cur], a = A[d.id], m = d.members[0];
+  const choosable = d.candidates.filter((c) => c.label);
+  let h = `<p class="meta"><b>${esc(d.kind_name)}</b> · sayfa ${esc(d.page)} · ${d.members.length === 1 ? "1 yer" : `<b>${d.members.length} yer</b> (tek cevap hepsine işler)`}</p>`;
+  h += `<figure class="crop">
+    <button class="strip" data-zoom="0" aria-label="Satırı büyüt"><img alt="" src="crop/${esc(m.crop)}" style="margin-left:${stripLeft(m.x)}%"></button>
+    <figcaption class="cap">Yakın görünüm (yer tahmini). Büyütmek için dokun.</figcaption>
+    <button class="whole" data-zoom="0" aria-label="Satırın tamamını büyüt"><img alt="Sayfadaki satır" src="crop/${esc(m.crop)}"></button>
+    <figcaption class="cap">Sayfadaki satırın tamamı.</figcaption></figure>`;
+  h += `<p class="ctx ar" lang="ar">${esc(m.before)} <mark>${esc(d.first_text || "…")}</mark> ${esc(m.after)}</p>`;
+  if (d.members.length > 1) h += `<button class="linkish" id="membersBtn">Bu kararın kapsadığı ${d.members.length} yerin hepsini gör</button>`;
+  h += `<h3>Okumalar</h3>`;
+  for (const [i, c] of d.candidates.entries()) {
+    const chosen = a && a.answer === "candidate" && a.text === c.text;
+    h += `<div class="cand${chosen ? " chosen" : ""}"><div class="cand-head">${c.label ? `<span class="badge">${c.label}</span>` : ""}<span class="src">${esc(c.source_names.join(" + "))}</span>${chosen ? `<span class="chosen-tag">✓ seçtin</span>` : ""}</div>`;
+    if (c.unread) h += `<p class="note-unread">Bu kaynak burayı okuyamadı ([?]); seçilemez. Diğer okumayı görüntüyle karşılaştır.</p>`;
+    else if (c.empty) h += `<p class="note-empty">(boş: bu kaynağa göre burada hiçbir şey yazmıyor)</p>`;
+    else {
+      const long = c.text.length > LONG;
+      h += `<p class="ar${long ? " long" : ""}" lang="ar">${segHtml(c.segments)}</p>`;
+      if (long) h += `<button class="linkish" data-full="${i}">Tamamını oku</button>`;
+    }
+    h += `</div>`;
+  }
+  const notes = diffNotes(d);
+  if (notes) h += `<h3>Fark nerede?</h3><div class="diffs">${notes}</div>`;
+  h += `<button class="linkish" id="fontBtn">Yazı tipini değiştir (şimdi: ${font === "amiri" ? "Amiri" : "Scheherazade New"})</button>`;
+  h += `<h3>Kararın${a ? ` · şu an: ${esc(answerLabel(d, a))}` : ""}</h3><div class="choices">`;
+  for (const c of choosable) {
+    const on = a && a.answer === "candidate" && a.text === c.text;
+    h += `<button class="${on ? "on" : ""}" data-pick="${esc(c.label)}">${c.label} doğru</button>`;
+  }
+  if (choosable.length % 2) h += `<span></span>`;
+  h += `<button class="${a && a.answer === "typed" ? "on" : ""}" id="typedBtn">Başka…</button>`;
+  h += `<button class="${a && a.answer === "unsure" ? "on" : ""}" id="unsureBtn">Emin değilim</button>`;
+  if (a) h += `<button class="wide" id="clearBtn">Cevabı kaldır</button>`;
+  h += `</div>`;
+  $("main").innerHTML = h;
+  document.documentElement.style.setProperty("--ar-font", font === "amiri" ? '"Amiri", "Scheherazade New", serif' : '"Scheherazade New", "Amiri", serif');
+
+  $("main").querySelectorAll("[data-zoom]").forEach((b) => b.onclick = () => openZoom(m));
+  $("main").querySelectorAll("[data-full]").forEach((b) => b.onclick = () => {
+    const c = d.candidates[+b.dataset.full];
+    openSheet(`${c.label} okumasının tamamı`, `<p class="ar fulltext" lang="ar">${segHtml(c.segments)}</p>`);
+  });
+  $("main").querySelectorAll("[data-pick]").forEach((b) => b.onclick = () => {
+    const c = d.candidates.find((c) => c.label === b.dataset.pick);
+    save(d, "candidate", c.text, true);
+  });
+  $("typedBtn").onclick = () => openTyped(d);
+  $("unsureBtn").onclick = () => save(d, "unsure", "", true);
+  if ($("clearBtn")) $("clearBtn").onclick = () => save(d, null, "", false);
+  if ($("membersBtn")) $("membersBtn").onclick = () => openMembers(d);
+  $("fontBtn").onclick = () => { font = font === "amiri" ? "scheherazade" : "amiri"; render(); };
+}
+
+function stripLeft(x) {
+  // The strip shows the image at 3x; centre it on the estimated spot (x: 0 = right edge of the line).
+  return Math.max(-200, Math.min(0, 50 - (1 - x) * 300));
+}
+
+function names(list) { return list.length ? list.join(" + ") : "hareke yok"; }
+
+function diffNotes(d) {
+  const ch = d.candidates.filter((c) => c.label);
+  if (d.kind === "unread") return `<div class="drow"><p>Bir kaynak burayı okuyamadı. Elde tek okuma var; satır görüntüsüyle karşılaştırıp doğruysa seç, değilse “Başka…” ile düzelt.</p></div>`;
+  if (ch.length < 2) return "";
+  let h = "";
+  for (const o of ch.slice(1)) {
+    const f = ch[0];
+    if (o.witness) h += `<div class="drow"><p>${o.label}: tanık metin harekesizdir; yalnız harfleri karşılaştırıldı.</p></div>`;
+    for (const n of o.notes) {
+      if (n.type === "marks") {
+        h += `<div class="drow"><p><b>${esc(n.letter_name)}</b> (<span class="ar" lang="ar">${esc(n.letter)}</span>) harfinin işaretleri farklı:</p><div class="dcols">
+          <div class="dcol"><div class="lab">${f.label}</div><div class="glyph" lang="ar">${esc(n.a)}</div><div class="names">${esc(names(n.a_marks))}</div></div>
+          <div class="dcol"><div class="lab">${o.label}</div><div class="glyph" lang="ar">${esc(n.b)}</div><div class="names">${esc(names(n.b_marks))}</div></div></div></div>`;
+      } else {
+        const side = (t, nm) => t.trim() ? `<div class="glyph" lang="ar">${esc(t)}</div><div class="names">${esc(nm.join(", "))}</div>` : `<div class="glyph none">(yok)</div>`;
+        const sp = n.a.trim() === "" && n.b.trim() === "" ? "<p>Fark yalnızca boşlukta.</p>" : "";
+        h += `<div class="drow">${sp || "<p>Harfler farklı:</p>"}<div class="dcols">
+          <div class="dcol"><div class="lab">${f.label}</div>${sp ? `<div class="names">${n.a ? "boşluk var" : "bitişik"}</div>` : side(n.a, n.a_names)}</div>
+          <div class="dcol"><div class="lab">${o.label}</div>${sp ? `<div class="names">${n.b ? "boşluk var" : "bitişik"}</div>` : side(n.b, n.b_names)}</div></div></div>`;
+      }
+    }
+  }
+  return h;
+}
+
+// --- saving: one request at a time, in tap order -------------------------
+let queue = Promise.resolve();
+function save(d, answer, text, advance) {
+  const idx = cur;
+  setState("Kaydediliyor…");
+  queue = queue.then(async () => {
+    try {
+      const r = await fetch("api/answer", {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({id: d.id, answer, text})});
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
+      A = j.answers; pending = null;
+      $("errbar").classList.remove("on");
+      setState("Kaydedildi ✓");
+      if (advance && cur === idx) go(idx + 1); else if (cur === idx) render(); else header();
+    } catch (e) {
+      pending = () => save(d, answer, text, advance);
+      $("errText").textContent = "Kaydedilemedi: " + e.message;
+      $("errbar").classList.add("on");
+      setState("Kaydedilmedi", true);
+    }
+  });
+  return queue;
+}
+function setState(t, err) { const s = $("saveState"); s.textContent = t; s.classList.toggle("err", !!err); }
+$("retryBtn").onclick = () => { if (pending) pending(); };
+
+// --- sheets ---------------------------------------------------------------
+function openSheet(title, html) {
+  $("sheetTitle").textContent = title; $("sheetBody").innerHTML = html; $("sheet").hidden = false;
+  $("sheetBody").scrollTop = 0; document.body.style.overflow = "hidden";
+}
+function closeSheet() { $("sheet").hidden = true; document.body.style.overflow = ""; }
+$("sheetClose").onclick = closeSheet;
+
+function openZoom(m) {
+  openSheet("Satır görüntüsü", `<div class="zoomtools"><button data-z="1">1×</button><button data-z="2">2×</button><button data-z="3" class="primary">3×</button><button data-z="5">5×</button></div>
+    <div class="zoombox" id="zb"><img id="zi" alt="Sayfadaki satır" src="crop/${esc(m.crop)}"></div>
+    <p class="cap">Kaydırarak gez. Açılışta tartışmalı yerin tahmini konumu ortadadır.</p>`);
+  const box = $("zb"), img = $("zi");
+  const set = (z) => {
+    img.style.width = (box.clientWidth * z) + "px";
+    box.scrollLeft = (1 - m.x) * img.clientWidth - box.clientWidth / 2;
+    $("sheetBody").querySelectorAll("[data-z]").forEach((b) => b.classList.toggle("primary", +b.dataset.z === z));
+  };
+  $("sheetBody").querySelectorAll("[data-z]").forEach((b) => b.onclick = () => set(+b.dataset.z));
+  if (img.complete) set(3); else img.onload = () => set(3);
+}
+
+function openMembers(d) {
+  openSheet(`Bu kararın kapsadığı ${d.members.length} yer`, `<div class="members">` + d.members.map((m, i) =>
+    `<div class="panel"><p class="meta">${i + 1}. yer · bölge ${esc(m.region)}, satır ${m.line + 1}</p>
+     <button class="whole" data-mz="${i}" aria-label="Büyüt"><img alt="" loading="lazy" src="crop/${esc(m.crop)}"></button>
+     <p class="ctx ar" lang="ar">${esc(m.before)} <mark>${esc(d.first_text || "…")}</mark> ${esc(m.after)}</p></div>`).join("") + `</div>`);
+  $("sheetBody").querySelectorAll("[data-mz]").forEach((b) => b.onclick = () => openZoom(d.members[+b.dataset.mz]));
+}
+
+function openList() {
+  openSheet("Tüm kararlar", `<div class="list">` + D.map((d, i) => {
+    const a = A[d.id];
+    const s = !a ? `<span class="s none">cevapsız</span>` : a.answer === "unsure" ? `<span class="s unsure">emin değilim</span>` : `<span class="s done">✓ ${esc(answerLabel(d, a))}</span>`;
+    return `<button data-go="${i}"><span class="n">${i + 1}</span><span class="t">${esc(d.page)} · ${esc(d.kind_name)}${d.members.length > 1 ? ` · ${d.members.length} yer` : ""}<br>${s}</span></button>`;
+  }).join("") + `<button data-go="${D.length}"><span class="n"></span><span class="t">Son ekran: özet ve uygulama</span></button></div>`);
+  $("sheetBody").querySelectorAll("[data-go]").forEach((b) => b.onclick = () => { closeSheet(); go(+b.dataset.go); });
+}
+$("listBtn").onclick = openList;
+
+let typedSel = [0, 0];
+function openTyped(d) {
+  const a = A[d.id];
+  const start = a && a.answer === "typed" ? a.text : d.first_text;
+  const fills = d.candidates.filter((c) => c.label).map((c) => `<button data-fill="${esc(c.label)}">${c.label} ile başla</button>`).join("");
+  openSheet("Doğru biçimi yaz", `<p class="cap">Okumalardan birinden başlayıp düzelt. Hareke eklemek için önce imleci harfin ardına koy, sonra aşağıdan işarete dokun.</p>
+    <div class="typed-preview ar" lang="ar" id="tp"></div>
+    <textarea id="tx" rows="2" lang="ar" dir="rtl" autocapitalize="off" autocomplete="off" spellcheck="false" aria-label="Doğru biçim"></textarea>
+    <div class="fills">${fills}</div>
+    <div class="palette">${MARKS.map(([m, n]) => `<button data-mark="${m}" aria-label="${n}"><span class="m">◌${m}</span><span class="nm">${n}</span></button>`).join("")}</div>
+    <h3>Harf harf</h3><ul class="breakdown" id="bd"></ul>
+    <div class="sheet-actions"><button id="typedCancel">Vazgeç</button><button class="primary" id="typedSave">Kaydet</button></div>`);
+  const tx = $("tx");
+  tx.value = start; typedSel = [start.length, start.length];
+  const remember = () => { typedSel = [tx.selectionStart, tx.selectionEnd]; };
+  ["select", "keyup", "click", "input", "blur"].forEach((ev) => tx.addEventListener(ev, remember));
+  tx.addEventListener("input", refresh);
+  $("sheetBody").querySelectorAll("[data-mark]").forEach((b) => b.onclick = () => {
+    tx.setRangeText(b.dataset.mark, typedSel[0], typedSel[1], "end");
+    typedSel = [tx.selectionStart, tx.selectionEnd]; refresh();
+  });
+  $("sheetBody").querySelectorAll("[data-fill]").forEach((b) => b.onclick = () => {
+    tx.value = d.candidates.find((c) => c.label === b.dataset.fill).text; typedSel = [tx.value.length, tx.value.length]; refresh();
+  });
+  $("typedCancel").onclick = closeSheet;
+  $("typedSave").onclick = () => { const t = tx.value.trim(); if (!t) return; closeSheet(); save(d, "typed", t, true); };
+  refresh();
+}
+let describeTimer = 0;
+function refresh() {
+  const t = $("tx").value;
+  $("tp").textContent = t || " ";
+  $("typedSave").disabled = !t.trim();
+  clearTimeout(describeTimer);
+  describeTimer = setTimeout(async () => {
+    try {
+      const r = await fetch("api/describe?text=" + encodeURIComponent(t));
+      const j = await r.json();
+      if (!$("bd")) return;
+      $("bd").innerHTML = j.clusters.filter((c) => c.letter !== " ").map((c) =>
+        `<li><span class="g">${esc(c.cluster)}</span><span>${esc(c.letter_name)}${c.marks.length ? ": " + esc(c.marks.join(" + ")) : ""}</span></li>`).join("");
+    } catch (e) { /* the breakdown is a help, not needed to save */ }
+  }, 200);
+}
+
+function renderEnd() {
+  const settled = D.filter((d) => A[d.id] && A[d.id].answer !== "unsure").length;
+  const unsure = D.filter((d) => A[d.id] && A[d.id].answer === "unsure").length;
+  const open = D.length - settled - unsure;
+  const todo = D.map((d, i) => [d, i]).filter(([d]) => !A[d.id] || A[d.id].answer === "unsure");
+  let h = `<h2>Özet</h2><div class="panel counts">
+    <span>Karara bağlanan</span><b>${settled}</b><span>Emin değilim</span><b>${unsure}</b><span>Cevapsız</span><b>${open}</b></div>
+    <p>Kararlar verildikçe Mac'e kaydedildi. Uygulayınca altın setin son hâli yazılır: seçtiğin okumalar metne geçer; emin olmadıkların ve cevapsızlar tartışmalı kalır, puanlamaya girmez. İstediğin kadar tekrar uygulayabilirsin.</p>
+    <button class="primary" id="applyBtn" style="width:100%">Kararları altın sete uygula</button><div id="applyOut"></div>`;
+  if (todo.length) h += `<h3>Açık kalanlar (${todo.length})</h3><div class="list">` + todo.map(([d, i]) =>
+    `<button data-go="${i}"><span class="n">${i + 1}</span><span class="t">${esc(d.page)} · ${esc(d.kind_name)}<br><span class="s ${A[d.id] ? "unsure" : "none"}">${A[d.id] ? "emin değilim" : "cevapsız"}</span></span></button>`).join("") + `</div>`;
+  $("main").innerHTML = h;
+  $("main").querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(+b.dataset.go));
+  $("applyBtn").onclick = async () => {
+    $("applyBtn").disabled = true; $("applyOut").innerHTML = "<p>Uygulanıyor…</p>";
+    try {
+      const r = await fetch("api/apply", {method: "POST", headers: {"Content-Type": "application/json"}, body: "{}"});
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || r.status);
+      const s = j.summary;
+      $("applyOut").innerHTML = `<p><b>Uygulandı.</b> ${s.decisions} karardan ${s.settled} tanesi metne geçti (${s.disputes} tartışmalı yerden ${s.disputes_settled}); ${s.unsure} emin değilim, ${s.unanswered} cevapsız${s.stale ? `, ${s.stale} eskimiş seçim` : ""}.</p><div class="panel counts">${Object.entries(s.pages).map(([p, v]) => `<span>${esc(p)}</span><b>${v.settled} / ${v.disputes}</b>`).join("")}</div><p class="cap">Sayfa başına: metne geçen / tartışmalı yer.</p>`;
+    } catch (e) { $("applyOut").innerHTML = `<p style="color:var(--warn)">Uygulanamadı: ${esc(e.message)}</p>`; }
+    $("applyBtn").disabled = false;
+  };
+}
+
+$("prevBtn").onclick = () => go(cur - 1);
+$("nextBtn").onclick = () => go(cur >= D.length ? 0 : cur + 1);
+load().catch((e) => { $("main").innerHTML = `<p>Kararlar yüklenemedi: ${esc(e.message)}</p><button onclick="location.reload()">Yeniden yükle</button>`; });
+</script>
+</body>
+</html>

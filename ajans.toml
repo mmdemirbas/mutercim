@@ -1,0 +1,9 @@
+#:schema ../ajans/schema/project-2.schema.json
+contract = 2
+
+[operations.review]
+summary = "Altın set kararları: telefondan gözden geçirme sayfası (127.0.0.1:5470)"
+intent = "run"
+lifecycle = "service"
+port = 5470
+health = { path = "/" }
