@@ -379,7 +379,8 @@ ajans heavy-run gate.
 | File | What |
 |---|---|
 | `readers/paddleocr_vl.py` | PaddleOCR-VL-1.8 via Transformers on MPS (pinned versions in its header) |
-| `readers/qari.py` | Qari-OCR v0.3 as `python-tools/qari-ocr/server.py` runs it |
+| `readers/qari.py` | Qari-OCR v0.3 as mutercim's `python-tools/qari-ocr/server.py` ran it (removed from mutercim on 2026-12-12; this runner is self-contained) |
+| `readers/ocrtool/` | Go: the crops through mutercim's own `ocr` tool and `ocr.PostProcess`, into `OUT/raw/` and `OUT/filtered/` (`go run ./eval/altin/readers/ocrtool ARSIV OUT`) |
 | `readers/strip_html.py` | Qari's output with its HTML markup removed (second row) |
 | `readers/score_race.sh` | `score.py` per reader and book into `ARSIV/scores/race-2026-12-12/` |
 | `readers/race_table.py` | the results table from those json files |
