@@ -553,6 +553,35 @@ Open design questions the layout decision raises, to settle in a spike:
 
 Status: DECIDED (owner, 2026-12-11).
 
+## Owner decision after the reading race (2026-12-12)
+
+Context: `eval/altin/RESULTS-2026-12.md`. On the 10-page gold set, Qari v0.3
+(today's `ocr` stage) scored 77% CER with its HTML removed, PaddleOCR-VL-1.8
+4.43%, Gemini 4 Carbon (through Antigravity) 0.19% on the six clean Anfas pages.
+
+- **The read stage may use a cloud model, and the choice stays with the user
+  per run; a local-only run must keep working.** Reason: cost. A whole book
+  read by a cloud model burns tokens and exhausts the quotas. This keeps the
+  shape `allow_cloud` already has (default false, local providers always run)
+  and extends the 2026-12-11 decision, which allowed cloud models only for
+  gold-set measurement.
+
+What it means for the work:
+- The local path needs a usable reader: Qari is replaced, PaddleOCR-VL-1.8 is
+  the candidate (needs a rule-line filter and a ﵁/ﷺ check, and more scanned
+  pages measured first).
+- The cloud path should be one direct model call per page or region, not an
+  agent session. Measured for the race's Antigravity worker (6 pages, 30
+  regions, ajans session record): 164k input, 96k output and 790k cache-read
+  tokens, roughly 27k / 16k / 132k per page, most of it the agent's own
+  checking. A direct call's cost per page is not measured yet.
+- Open: a mixed level (local reader first, cloud only on the regions where it
+  is weak: honorific glyphs, disagreement with the glyph reader on a
+  born-digital PDF, low confidence), and showing a token estimate before a
+  cloud run starts.
+
+Status: DECIDED (owner, 2026-12-12).
+
 ## Gold set for the reading race (2026-12-12)
 
 Measurement code lives in `eval/altin/` (uv scripts, not called by the
