@@ -20,6 +20,7 @@ import pytest
 from answers import AnswerStore
 from apply import apply_all, apply_region, settle
 from decisions import compare, decision_id, describe, load_decisions
+from norm import lafz
 from score import masked_reference, score_text
 
 HERE = Path(__file__).resolve().parent
@@ -101,7 +102,8 @@ def _resolver(table: dict):
 def test_settling_replaces_text_and_moves_open_disputes():
     reg = allah_region()
     text, kept, resolved = apply_region(reg["text"], reg["disputes"], _resolver({"d001": ALLAH_PLAIN, "d002": ALLAH_PLAIN}))
-    assert text == f"قال {ALLAH_PLAIN} تعالى\nبسم {ALLAH_PLAIN} عَلَمْ"
+    # The settled plain reading is written in the lafz convention (norm.lafz).
+    assert text == f"قال {ALLAH_GLYPH} تعالى\nبسم {ALLAH_GLYPH} عَلَمْ"
     assert [d["id"] for d in resolved] == ["d001", "d002"]
     (d3,) = kept
     assert text[d3["start"]:d3["end"]] == "عَلَمْ" and d3["line"] == 1
@@ -123,7 +125,7 @@ def test_choosing_the_base_reading_keeps_a_line_break_inside_the_span():
 def test_an_inserted_word_gets_its_spaces_and_a_deleted_one_leaves_none():
     text = "قال تعالى"
     ins = dispute("d001", text, 4, 4, {"glyph": "", "claude": "الله"}, "letters")
-    assert apply_region(text, [ins], _resolver({"d001": "الله"}))[0] == "قال الله تعالى"
+    assert apply_region(text, [ins], _resolver({"d001": "الله"}))[0] == f"قال {ALLAH_GLYPH} تعالى"
     text2 = "قال الله تعالى"
     dele = dispute("d001", text2, 4, 8, {"glyph": "الله", "claude": ""}, "letters")
     assert apply_region(text2, [dele], _resolver({"d001": ""}))[0] == "قال تعالى"
@@ -134,8 +136,22 @@ def test_an_open_empty_dispute_keeps_its_place_after_an_earlier_change():
     a = dispute("d001", text, 4, 10, {"glyph": ALLAH_GLYPH, "claude": ALLAH_PLAIN})
     gap = dispute("d002", text, 11, 11, {"glyph": "", "claude": "جل"}, "letters")
     new, kept, _ = apply_region(text, [a, gap], _resolver({"d001": ALLAH_PLAIN}))
-    assert new == "قال الله تعالى"
-    assert (kept[0]["start"], kept[0]["end"]) == (9, 9) and new[9:].startswith("تعالى")
+    assert new == "قال اللّٰه تعالى"  # settled plain, written in the lafz convention
+    assert (kept[0]["start"], kept[0]["end"]) == (11, 11) and new[11:].startswith("تعالى")
+
+
+def test_the_lafz_convention_moves_open_disputes_after_a_bare_lafz():
+    # Riyaz: both sources wrote a bare lafz, so no dispute covers it; final/
+    # spells it اللّٰه (two characters longer) and later open disputes move.
+    text = "قال الله عَلَمْ\nبسم اللهِ تعالى"
+    w = text.index("عَلَمْ")
+    open1 = dispute("d001", text, w, w + len("عَلَمْ"), {"claude": "عَلَمْ", "gemini": "عِلْم"})
+    gap = dispute("d002", text, len(text) - len("تعالى"), len(text) - len("تعالى"), {"claude": "", "gemini": "جل"}, "letters")
+    new, kept, _ = apply_region(text, [open1, gap], _resolver({}))
+    assert new == "قال اللّٰه عَلَمْ\nبسم اللّٰهِ تعالى"
+    d1, d2 = kept
+    assert new[d1["start"]:d1["end"]] == "عَلَمْ" and d1["line"] == 0
+    assert d2["start"] == d2["end"] == new.index("تعالى") and d2["line"] == 1
 
 
 @pytest.mark.parametrize("answer, want", [
@@ -159,7 +175,8 @@ def test_apply_all_settles_every_member_of_an_answered_group(tmp_path):
     assert (r["decisions"], r["settled"], r["unsure"], r["unanswered"], r["disputes_settled"]) == (2, 1, 1, 0, 2)
     final = json.loads((arsiv / "final" / "p1.json").read_text(encoding="utf-8"))
     reg = final["regions"][0]
-    assert ALLAH_GLYPH not in reg["text"] and [d["id"] for d in reg["disputes"]] == ["d003"]
+    assert reg["text"] == f"قال {ALLAH_GLYPH} تعالى\nبسم {ALLAH_GLYPH} عَلَمْ"  # lafz convention
+    assert [d["id"] for d in reg["disputes"]] == ["d003"]
     # A reader matching the settled text scores clean; the open dispute stays masked.
     ref = masked_reference(reg["text"], reg["disputes"], True)
     assert score_text(ref, reg["text"].replace("\n", " ").replace("عَلَمْ", "عِلْم")).errors == 0
@@ -177,7 +194,14 @@ def test_apply_on_the_real_gold_set_without_answers_reproduces_the_merge(tmp_pat
     for f in real.glob("*.json"):
         merged = json.loads(f.read_text(encoding="utf-8"))
         final = json.loads((tmp_path / "final" / f.name).read_text(encoding="utf-8"))
-        assert [(g["text"], g["disputes"]) for g in final["regions"]] == [(g["text"], g["disputes"]) for g in merged["regions"]]
+        # Equal up to the lafz convention, which final/ applies and reference/ does not.
+        for g, m in zip(final["regions"], merged["regions"], strict=True):
+            assert g["text"] == lafz(m["text"])
+            moved = ("start", "end", "line")
+            assert [{k: v for k, v in d.items() if k not in moved} for d in g["disputes"]] == \
+                   [{k: v for k, v in d.items() if k not in moved} for d in m["disputes"]]
+            for d, e in zip(g["disputes"], m["disputes"]):
+                assert g["text"][d["start"]:d["end"]] == lafz(m["text"][e["start"]:e["end"]])
 
 
 # --- the answer file --------------------------------------------------------------

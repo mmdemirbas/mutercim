@@ -15,6 +15,11 @@ under the region's "resolved"). A decision answered "unsure", unanswered, or
 answered with a candidate that is no longer among its readings (merge.py was
 re-run with different sources) stays disputed and out of scoring.
 
+Every region text in final/ follows the lafz convention (norm.lafz: اللّٰه with
+shadda and dagger alif), applied after canonical form; open disputes' offsets
+are moved to match. reference/ and answers.json keep the plain canonical form
+the decision ids are built from.
+
 The merged references are never changed, so running this again, with more
 answers or fewer, always starts from the same input.
 """
@@ -27,7 +32,7 @@ from pathlib import Path
 
 from answers import AnswerStore
 from decisions import decision_id
-from norm import GAP, canonical, canonical_tagged
+from norm import GAP, canonical, canonical_tagged, lafz_tagged
 
 
 def settle(answer: dict | None, dispute: dict) -> str | None:
@@ -44,7 +49,8 @@ def settle(answer: dict | None, dispute: dict) -> str | None:
 def apply_region(text: str, disputes: list[dict], resolve) -> tuple[str, list[dict], list[dict]]:
     """The region's text with settled disputes replaced, its open disputes with
     offsets moved to match, and the settled ones. `resolve(dispute)` gives the
-    settled text or None. The result is in canonical form line by line."""
+    settled text or None. The result is in canonical form line by line, with
+    the lafz convention (norm.py) applied."""
     items: list[tuple[str, object]] = []
     kept, resolved = [], []
     pos = 0
@@ -75,7 +81,7 @@ def apply_region(text: str, disputes: list[dict], resolve) -> tuple[str, list[di
             lines[-1].append((c, t))
     out: list[tuple[str, object]] = []
     for line in lines:
-        canon = canonical_tagged(line)
+        canon = lafz_tagged(canonical_tagged(line))
         if any(c != GAP for c, _ in canon):
             if out:
                 out.append(("\n", None))

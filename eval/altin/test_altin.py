@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 
 from merge import disagreements, kind, region_text
-from norm import canonical, strip_harakat
+from norm import canonical, lafz, lafz_tagged, strip_harakat
 from score import masked_reference, match_regions, order_score, score_page, score_text, hyp_form
 from textfile import parse_blocks
 
@@ -48,6 +48,70 @@ def test_canonical_composes_nfc() -> None:
 
 def test_strip_harakat_keeps_letters_and_honorifics() -> None:
     assert strip_harakat("أَصَبْتَ " + PBUH + " اللّٰهِ") == "أصبت " + PBUH + " الله"
+
+
+# --- the lafz convention (after canonical) -------------------------------------
+
+G = "\u0651\u0670"  # shadda + dagger alif
+
+
+@pytest.mark.parametrize(
+    "raw, want",
+    [
+        ("الله", f"الل{G}ه"),
+        ("والله", f"والل{G}ه"),
+        ("فالله", f"فالل{G}ه"),
+        ("بالله", f"بالل{G}ه"),
+        ("تالله", f"تالل{G}ه"),
+        ("وبالله", f"وبالل{G}ه"),
+        ("وتالله", f"وتالل{G}ه"),
+        ("فبالله", f"فبالل{G}ه"),
+        ("لله", f"لل{G}ه"),
+        ("ولله", f"ولل{G}ه"),
+        ("فلله", f"فلل{G}ه"),
+        ("اللَّهُ", f"الل{G}هُ"),  # marks on the lam replaced, the case vowel on ه kept
+        ("اللهِ", f"الل{G}هِ"),
+        ("لِلَّهِ", f"لِل{G}هِ"),  # the kasra on the first lam stays
+        ("وَاللَّهِ", f"وَالل{G}هِ"),
+        ("اللّٰهِ", "اللّٰهِ"),  # already in the convention
+        ("قال الله تعالى", f"قال الل{G}ه تعالى"),
+        ("(الله)", f"(الل{G}ه)"),  # punctuation ends the word
+        ("اللهم", "اللهم"),
+        ("اللهب", "اللهب"),
+        ("اللهو", "اللهو"),
+        ("له", "له"),
+        ("كلله", "كلله"),
+        ("بلله", "بلله"),
+        ("الإله", "الإله"),
+    ],
+)
+def test_lafz_cases(raw: str, want: str) -> None:
+    assert lafz(raw) == want
+
+
+@pytest.mark.parametrize("raw", ["ﷲ", "وﷲ", "اللـه"])
+def test_lafz_after_canonical_covers_the_ligature_and_tatweel(raw: str) -> None:
+    assert lafz(canonical(raw)) == canonical(lafz(canonical(raw))) == ("و" if raw.startswith("و") else "") + f"الل{G}ه"
+
+
+@pytest.mark.parametrize("raw", ["اللهُ", "لِلَّهِ", "ﷲ", "اللهم له", "قال الله"])
+def test_lafz_is_idempotent(raw: str) -> None:
+    once = lafz(canonical(raw))
+    assert lafz(once) == once
+
+
+def test_lafz_keeps_tags_at_both_ends_of_the_replaced_marks() -> None:
+    items = [("ا", 0), ("ل", 0), ("ل", 1), ("\u064e", 2), ("\u0651", 3), ("ه", 4), ("\u0650", 5), (" ", 6)]
+    assert lafz_tagged(items) == [("ا", 0), ("ل", 0), ("ل", 1), ("\u0651", 2), ("\u0670", 3),
+                                  ("ه", 4), ("\u0650", 5), (" ", 6)]
+    # No marks to replace: both new marks take the lam's tag.
+    assert [t for _, t in lafz_tagged([("ل", 7), ("ل", 8), ("ه", 9)])] == [7, 8, 8, 8, 9]
+
+
+def test_a_reader_is_not_charged_for_the_lafz_spelling() -> None:
+    for hyp in ("قال الله", "قال ﷲ", "قال اللَّه", "قال اللّٰه"):
+        assert _score("قال اللّٰه", hyp).errors == 0, hyp
+    assert _score("قال اللّٰهِ", "قال الله").errors == 1  # the case vowel still counts
 
 
 # --- text blocks ---------------------------------------------------------------
@@ -101,7 +165,7 @@ def _score(ref: str, hyp: str, disputes: list[dict] | None = None, harakat: bool
 
 def test_identical_text_scores_zero() -> None:
     t = _score("قال رسول الله", "قال رسول الله")
-    assert (t.errors, t.chars) == (0, 13)
+    assert (t.errors, t.chars) == (0, 15)  # the lafz is counted as اللّٰه
 
 
 def test_one_wrong_letter_is_one_edit() -> None:

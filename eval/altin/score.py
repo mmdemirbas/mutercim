@@ -32,6 +32,10 @@ count, edits inside them do not count, and neither do insertions touching
 them. A dispute of kind "harakat" is left out of CER only; CER-noharakat
 counts it, since there the sources agree.
 
+Both reference and output are put into the lafz convention after canonical
+form (norm.lafz), so an output that writes الله, ﷲ or اللَّه is not charged for
+the spelling of the lafz; the case vowel on its ه still counts.
+
 Regions match by id, else by box overlap (IoU >= 0.5). A reference region with
 no match counts as all deleted; an output region with no match as all inserted.
 """
@@ -45,7 +49,7 @@ from pathlib import Path
 
 import numpy as np
 
-from norm import GAP, HONORIFICS, canonical_tagged, strip_harakat_tagged
+from norm import GAP, HONORIFICS, canonical_tagged, lafz_tagged, strip_harakat_tagged
 from textfile import read_blocks
 
 UNORDERED = {"header", "page-number", "separator"}
@@ -88,7 +92,7 @@ def masked_reference(text: str, disputes: list[dict], harakat: bool) -> list[tup
         items.extend((GAP, True) for _ in range(gaps.get(i, 0)))
         items.append((c, mask[i]))
     items.extend((GAP, True) for _ in range(gaps.get(len(text), 0)))
-    out = canonical_tagged(items)
+    out = lafz_tagged(canonical_tagged(items))
     if not harakat:
         out = strip_harakat_tagged(out)
     res = [(c, bool(t)) for c, t in out]
@@ -167,7 +171,7 @@ def score_text(ref: list[tuple[str, bool]], hyp: str) -> Tally:
 
 
 def hyp_form(text: str, harakat: bool) -> str:
-    items = canonical_tagged((c, None) for c in text)
+    items = lafz_tagged(canonical_tagged((c, None) for c in text))
     if not harakat:
         items = strip_harakat_tagged(items)
     return "".join(c for c, _ in items)

@@ -26,6 +26,21 @@ comma stay as they are, because the gold text is the print as printed.
 HARAKAT is what "CER without harakat" strips after these rules; HONORIFICS is
 what the honorific score counts.
 
+After canonical, one spelling convention (lafz / lafz_tagged): the lafz of
+Allah is written اللّٰه, with shadda and dagger alif on the lam before the final
+ه, because the print draws the ligature with those marks and not every font
+has the ligature glyph (the owner, 2026-12-12). It is an encoding convention,
+not a reading: a word whose letters are الله, والله, فالله, بالله, تالله, وبالله,
+وتالله, فبالله, لله, ولله or فلله gets exactly U+0651 U+0670 after that lam,
+whatever marks it had there; the marks on ه (the case vowel, a real reading)
+and on the other letters stay. اللهم, له and the like are left alone. ﷲ is
+covered because canonical() has already folded it to bare الله.
+
+It is kept out of canonical() on purpose: the merge groups, the decision ids
+(sha1 of the group) and the keys of the owner's answers.json all derive from
+canonical candidate texts, so changing canonical() would orphan his answers.
+apply.py applies the convention to final/, score.py to reference and output.
+
 The functions work on (char, tag) pairs so that a caller can carry a tag per
 character (the scorer carries "inside a disputed span") through the rules.
 """
@@ -140,6 +155,52 @@ def canonical_tagged(items: Iterable[tuple[str, object]]) -> Tagged:
 def canonical(text: str) -> str:
     """The canonical form of a text (see the module docstring)."""
     return "".join(c for c, _ in canonical_tagged((c, None) for c in text))
+
+
+#: Letter skeletons of the words spelled with the lafz convention.
+LAFZ_SKELETONS = frozenset(
+    ["الله", "والله", "فالله", "بالله", "تالله", "وبالله", "وتالله", "فبالله", "لله", "ولله", "فلله"]
+)
+#: Shadda + dagger alif, in NFC order (combining classes 33, 35).
+LAFZ_MARKS = "ّٰ"
+
+
+def _is_letter(c: str) -> bool:
+    return "ء" <= c <= "ي" and c != TATWEEL
+
+
+def lafz_tagged(items: Iterable[tuple[str, object]]) -> Tagged:
+    """The lafz convention (module docstring) over tagged characters. A word is
+    a maximal run of Arabic letters and HARAKAT. The new shadda takes the tag of
+    the first mark it replaces and the dagger alif that of the last (the lam's
+    tag where there were none), so a tagged span keeps both its ends."""
+    items = list(items)
+    out: Tagged = []
+    i = 0
+    while i < len(items):
+        if not (_is_letter(items[i][0]) or items[i][0] in HARAKAT):
+            out.append(items[i])
+            i += 1
+            continue
+        j = i
+        while j < len(items) and (_is_letter(items[j][0]) or items[j][0] in HARAKAT):
+            j += 1
+        word = items[i:j]
+        letters = [k for k, (c, _) in enumerate(word) if _is_letter(c)]
+        if "".join(word[k][0] for k in letters) in LAFZ_SKELETONS:
+            lam, ha = letters[-2], letters[-1]
+            marks = word[lam + 1 : ha]
+            first = marks[0][1] if marks else word[lam][1]
+            last = marks[-1][1] if marks else word[lam][1]
+            word = word[: lam + 1] + [(LAFZ_MARKS[0], first), (LAFZ_MARKS[1], last)] + word[ha:]
+        out += word
+        i = j
+    return out
+
+
+def lafz(text: str) -> str:
+    """The lafz convention over a plain text (apply after canonical)."""
+    return "".join(c for c, _ in lafz_tagged((c, None) for c in text))
 
 
 def strip_harakat_tagged(items: Iterable[tuple[str, object]]) -> Tagged:
