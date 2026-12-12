@@ -72,7 +72,7 @@ tasks:
 
   docker-all:
     desc: Build all Docker images
-    deps: [ docker-poppler, docker-pandoc, docker-doclayout, docker-surya, docker-xelatex, docker-qari-ocr ]
+    deps: [ docker-poppler, docker-pandoc, docker-doclayout, docker-surya, docker-xelatex ]
 
   docker-poppler:
     desc: Build the Poppler (pdftoppm) Docker image
@@ -99,24 +99,25 @@ tasks:
     cmds:
       - docker build -t mutercim/xelatex docker/xelatex/
 
-  docker-qari-ocr:
-    desc: Build the Qari OCR Docker image
-    cmds:
-      - docker build -t mutercim/qari-ocr docker/qari-ocr/
-
   py-bootstrap:
-    desc: Resolve uv-managed Python tool environments (qari-ocr, doclayout-yolo; surya to come)
+    desc: Resolve uv-managed Python tool environments (paddleocr-vl, doclayout-yolo; surya to come)
     cmds:
       - command -v uv >/dev/null 2>&1 || (echo "uv not installed — see https://docs.astral.sh/uv/#installation" && exit 1)
-      - uv sync --project python-tools/qari-ocr
+      - uv sync --project python-tools/paddleocr-vl
       - uv sync --project python-tools/doclayout-yolo
 
   py-check:
     desc: Smoke-check uv-managed Python tool environments resolve cleanly
     cmds:
       - command -v uv >/dev/null 2>&1 || (echo "uv not installed — see https://docs.astral.sh/uv/#installation" && exit 1)
-      - uv lock --project python-tools/qari-ocr --check
+      - uv lock --project python-tools/paddleocr-vl --check
       - uv lock --project python-tools/doclayout-yolo --check
+
+  py-test:
+    desc: Run the Python tools' tests (paddleocr-vl server; no model is loaded)
+    cmds:
+      - command -v uv >/dev/null 2>&1 || (echo "uv not installed — see https://docs.astral.sh/uv/#installation" && exit 1)
+      - uv run --project python-tools/paddleocr-vl pytest -q -p no:cacheprovider python-tools/paddleocr-vl
 
   eval:altin:test:
     desc: Run the gold-set scorer and merge tests (eval/altin)
