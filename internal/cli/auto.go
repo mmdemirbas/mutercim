@@ -136,14 +136,17 @@ func runPrerequisites(ctx context.Context, targetPhase phase, ws *workspace.Work
 			logger.Info("ocr tool disabled, skipping ocr phase")
 		} else {
 			logger.Info("=== AUTO: OCR ===")
-			ocrTool := ocr.NewToolWithBackend(cfg.OCR.Tool, cfg.OCR.Backend)
+			ocrTool := ocr.NewTool(cfg.OCR.Tool)
 			if ocrTool == nil {
 				return fmt.Errorf("unknown OCR tool: %q", cfg.OCR.Tool)
 			}
-			if _, err := pipeline.OCR(ctx, pipeline.OCROptions{
+			_, err := pipeline.OCR(ctx, pipeline.OCROptions{
 				Workspace: ws, Config: cfg, Tool: ocrTool,
 				Pages: pagesToProcess, Logger: logger, Display: disp,
-			}); err != nil {
+			})
+			// Stop before the next phase: the model server holds several GB.
+			stopOCRTool(ocrTool, logger)
+			if err != nil {
 				return fmt.Errorf("auto ocr: %w", err)
 			}
 		}

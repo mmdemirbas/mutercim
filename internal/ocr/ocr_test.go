@@ -2,10 +2,6 @@ package ocr
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"testing"
 )
@@ -37,13 +33,19 @@ func (m *mockTool) RecognizeFullPage(ctx context.Context, imagePath string) (*Re
 	return &Result{}, nil
 }
 
-func TestNewTool_qari(t *testing.T) {
-	tool := NewTool("qari")
-	if tool == nil {
-		t.Fatal("NewTool(qari) returned nil")
+func TestNewTool_paddleocr_vl(t *testing.T) {
+	tool := NewTool("paddleocr-vl")
+	if _, ok := tool.(*PaddleOCRVLTool); !ok {
+		t.Fatalf("NewTool(paddleocr-vl) = %T, want *PaddleOCRVLTool", tool)
 	}
-	if tool.Name() != "qari" {
-		t.Errorf("Name() = %q, want qari", tool.Name())
+	if tool.Name() != "paddleocr-vl" {
+		t.Errorf("Name() = %q, want paddleocr-vl", tool.Name())
+	}
+}
+
+func TestNewTool_removed_qari_is_unknown(t *testing.T) {
+	if tool := NewTool("qari"); tool != nil {
+		t.Errorf("NewTool(qari) = %T, want nil", tool)
 	}
 }
 
@@ -138,186 +140,6 @@ func TestResult_fullText(t *testing.T) {
 	}
 	if len(r.Regions) != 0 {
 		t.Errorf("Regions should be empty for full text, got %d", len(r.Regions))
-	}
-}
-
-func TestQariTool_health(t *testing.T) {
-	// Create a test HTTP server that responds to /health
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/health" {
-			_ = json.NewEncoder(w).Encode(map[string]string{"status": "ready", "model": "test"})
-			return
-		}
-		http.NotFound(w, r)
-	}))
-	defer srv.Close()
-
-	// Parse port from test server URL
-	var port int
-	if _, err := fmt.Sscanf(srv.URL, "http://127.0.0.1:%d", &port); err != nil {
-		t.Fatalf("parse port: %v", err)
-	}
-
-	q := &QariTool{
-		port:   port,
-		client: srv.Client(),
-	}
-
-	if !q.IsReady(context.Background()) {
-		t.Error("IsReady should return true when health returns ready")
-	}
-}
-
-func TestQariTool_healthNotReady(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		_ = json.NewEncoder(w).Encode(map[string]string{"status": "loading"})
-	}))
-	defer srv.Close()
-
-	var port int
-	if _, err := fmt.Sscanf(srv.URL, "http://127.0.0.1:%d", &port); err != nil {
-		t.Fatalf("parse port: %v", err)
-	}
-
-	q := &QariTool{
-		port:   port,
-		client: srv.Client(),
-	}
-
-	if q.IsReady(context.Background()) {
-		t.Error("IsReady should return false when health returns 503")
-	}
-}
-
-func TestQariTool_noPort(t *testing.T) {
-	q := &QariTool{}
-
-	if q.IsReady(context.Background()) {
-		t.Error("IsReady should return false when port is 0")
-	}
-
-	_, err := q.RecognizeFullPage(context.Background(), "test.png")
-	if err == nil {
-		t.Error("RecognizeFullPage should fail when port is 0")
-	}
-
-	_, err = q.RecognizeRegions(context.Background(), "test.png", nil)
-	if err == nil {
-		t.Error("RecognizeRegions should fail when port is 0")
-	}
-}
-
-func TestFreePort(t *testing.T) {
-	port, err := freePort()
-	if err != nil {
-		t.Fatalf("freePort() error: %v", err)
-	}
-	if port <= 0 {
-		t.Errorf("freePort() = %d, want > 0", port)
-	}
-}
-
-func TestQariTool_fullPageOCR(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/ocr" && r.Method == http.MethodPost {
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"text":       "extracted text",
-				"model":      "test-model",
-				"elapsed_ms": 1000,
-			})
-			return
-		}
-		http.NotFound(w, r)
-	}))
-	defer srv.Close()
-
-	var port int
-	if _, err := fmt.Sscanf(srv.URL, "http://127.0.0.1:%d", &port); err != nil {
-		t.Fatalf("parse port: %v", err)
-	}
-
-	q := &QariTool{
-		port:   port,
-		client: srv.Client(),
-	}
-
-	// Create a temp image file
-	tmpDir := t.TempDir()
-	imgPath := tmpDir + "/test.png"
-	if err := createTestImage(imgPath); err != nil {
-		t.Fatalf("create test image: %v", err)
-	}
-
-	result, err := q.RecognizeFullPage(context.Background(), imgPath)
-	if err != nil {
-		t.Fatalf("RecognizeFullPage() error: %v", err)
-	}
-	if result.FullText != "extracted text" {
-		t.Errorf("FullText = %q, want 'extracted text'", result.FullText)
-	}
-	if result.Model != "test-model" {
-		t.Errorf("Model = %q, want 'test-model'", result.Model)
-	}
-	if result.TotalMs != 1000 {
-		t.Errorf("TotalMs = %d, want 1000", result.TotalMs)
-	}
-}
-
-//nolint:cyclop // integration test with detailed response field validation
-func TestQariTool_recognizeRegions(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/ocr/regions" && r.Method == http.MethodPost {
-			_ = json.NewEncoder(w).Encode(map[string]any{
-				"results": []map[string]any{
-					{"id": "r1", "text": "region 1 text", "elapsed_ms": 500},
-					{"id": "r2", "text": "region 2 text", "elapsed_ms": 600},
-				},
-				"model":            "test-model",
-				"total_elapsed_ms": 1100,
-			})
-			return
-		}
-		http.NotFound(w, r)
-	}))
-	defer srv.Close()
-
-	var port int
-	if _, err := fmt.Sscanf(srv.URL, "http://127.0.0.1:%d", &port); err != nil {
-		t.Fatalf("parse port: %v", err)
-	}
-
-	q := &QariTool{
-		port:   port,
-		client: srv.Client(),
-	}
-
-	tmpDir := t.TempDir()
-	imgPath := tmpDir + "/test.png"
-	if err := createTestImage(imgPath); err != nil {
-		t.Fatalf("create test image: %v", err)
-	}
-
-	regions := []RegionInput{
-		{ID: "r1", BBox: [4]int{10, 20, 100, 80}},
-		{ID: "r2", BBox: [4]int{10, 100, 100, 200}},
-	}
-
-	result, err := q.RecognizeRegions(context.Background(), imgPath, regions)
-	if err != nil {
-		t.Fatalf("RecognizeRegions() error: %v", err)
-	}
-	if len(result.Regions) != 2 {
-		t.Fatalf("Regions len = %d, want 2", len(result.Regions))
-	}
-	if result.Regions[0].ID != "r1" || result.Regions[0].Text != "region 1 text" {
-		t.Errorf("Region[0] = %+v", result.Regions[0])
-	}
-	if result.Regions[1].ID != "r2" || result.Regions[1].Text != "region 2 text" {
-		t.Errorf("Region[1] = %+v", result.Regions[1])
-	}
-	if result.TotalMs != 1100 {
-		t.Errorf("TotalMs = %d, want 1100", result.TotalMs)
 	}
 }
 

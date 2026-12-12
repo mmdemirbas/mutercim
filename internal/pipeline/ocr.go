@@ -232,6 +232,10 @@ func ocrOneInput(ctx context.Context, opts OCROptions, stem string, pages []int)
 			continue
 		}
 
+		// Remove what the model adds that the page does not hold, and flag
+		// what a person must check (internal/ocr/postprocess.go).
+		ocr.PostProcess(ocrResult)
+
 		// Build OCR page output
 		ocrPage := &model.OCRPage{
 			Version:    "1.0",
@@ -249,11 +253,13 @@ func ocrOneInput(ctx context.Context, opts OCROptions, stem string, pages []int)
 					ID:        r.ID,
 					Text:      r.Text,
 					ElapsedMs: r.ElapsedMs,
+					Warnings:  r.Warnings,
 				}
 				pageChars += len(r.Text)
 			}
 		} else {
 			ocrPage.FullText = ocrResult.FullText
+			ocrPage.Warnings = ocrResult.FullTextWarnings
 			pageChars = len(ocrResult.FullText)
 		}
 

@@ -1,0 +1,22 @@
+[project]
+name = "mutercim-paddleocr-vl"
+version = "0.1.0"
+description = "PaddleOCR-VL-1.8 HTTP server for mutercim's ocr stage, run natively through uv (MPS on Apple silicon)."
+requires-python = ">=3.11,<3.14"
+# The versions the December 2026 reading race measured
+# (eval/altin/readers/paddleocr_vl.py). Pinned exactly: a different
+# transformers release can change how the model is loaded or decoded, and
+# then the race's 4.43% CER no longer describes this tool. uv.lock pins the rest.
+dependencies = [
+    "torch==2.15.0",
+    "torchvision==0.29.2",
+    "transformers==5.25.0",
+    "pillow==13.0.0",
+    "flask>=3.1,<4",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10"]
+
+[tool.uv]
+python-preference = "managed"

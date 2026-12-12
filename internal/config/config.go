@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -64,12 +65,10 @@ type LayoutConfig struct {
 
 // OCRConfig holds OCR phase settings.
 type OCRConfig struct {
-	Tool string `yaml:"tool,omitempty" mapstructure:"tool" json:"tool,omitempty"` // "qari" or "" (disabled, skip OCR phase)
-	// Backend selects the runtime for the OCR tool: "docker" (default) runs
-	// the historically-validated container path; "uv" launches the tool
-	// from python-tools/<tool>/ via uv on the host. Per-tool migration —
-	// docker stays default until the uv path is proven on the user's input.
-	Backend string `yaml:"backend,omitempty" mapstructure:"backend" json:"backend,omitempty"`
+	// Tool is "paddleocr-vl" or "" (disabled, skip OCR phase). PaddleOCR-VL
+	// runs natively on the host through uv (python-tools/paddleocr-vl/), on
+	// MPS on Apple silicon; there is no Docker route.
+	Tool string `yaml:"tool,omitempty" mapstructure:"tool" json:"tool,omitempty"`
 }
 
 // ReadConfig holds read-phase settings.
@@ -335,11 +334,16 @@ const DefaultModel = "gemini-2.0-flash"
 var validLayoutTools = map[string]bool{"": true, "doclayout-yolo": true, "surya": true}
 
 // validOCRTools is the set of recognized ocr.tool values.
-var validOCRTools = map[string]bool{"": true, "qari": true}
+var validOCRTools = map[string]bool{"": true, "paddleocr-vl": true}
 
-// validToolBackends is the set of recognized backend values for any
-// Python tool (currently exposed only via ocr.backend; layout.backend
-// reserved for a future migration of doclayout-yolo / surya).
+// removedOCRTools maps an ocr.tool value that was removed to the error
+// that says what replaced it.
+var removedOCRTools = map[string]string{
+	"qari": `ocr.tool "qari" was removed on 2026-12-12: set ocr.tool to "paddleocr-vl" ` +
+		`(Qari v0.3 scored 77% CER on the gold set, PaddleOCR-VL-1.8 4.43%; see docs/DECISIONS.md)`,
+}
+
+// validToolBackends is the set of recognized layout.backend values.
 var validToolBackends = map[string]bool{"": true, "docker": true, "uv": true}
 
 // validPdfEngines is the set of recognized write.pdf_engine values.
@@ -425,11 +429,11 @@ func (c *Config) validateTools() error {
 		return fmt.Errorf("layout.tool %q is not valid (expected: \"\", \"doclayout-yolo\", or \"surya\")", c.Layout.Tool)
 	}
 
-	if !validOCRTools[c.OCR.Tool] {
-		return fmt.Errorf("ocr.tool %q is not valid (expected: \"\" or \"qari\")", c.OCR.Tool)
+	if msg, ok := removedOCRTools[c.OCR.Tool]; ok {
+		return errors.New(msg)
 	}
-	if !validToolBackends[c.OCR.Backend] {
-		return fmt.Errorf("ocr.backend %q is not valid (expected: \"\", \"docker\", or \"uv\")", c.OCR.Backend)
+	if !validOCRTools[c.OCR.Tool] {
+		return fmt.Errorf("ocr.tool %q is not valid (expected: \"\" or \"paddleocr-vl\")", c.OCR.Tool)
 	}
 	if !validToolBackends[c.Layout.Backend] {
 		return fmt.Errorf("layout.backend %q is not valid (expected: \"\", \"docker\", or \"uv\")", c.Layout.Backend)

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -341,8 +342,10 @@ func TestValidate_ModelSpecs(t *testing.T) {
 			wantErr: true,
 		},
 		{
-			name:    "translate model: valid",
-			mutate:  func(c *Config) { c.Translate.Models = []ModelSpec{{Provider: "claude", Model: "claude-sonnet-4-20250514"}} },
+			name: "translate model: valid",
+			mutate: func(c *Config) {
+				c.Translate.Models = []ModelSpec{{Provider: "claude", Model: "claude-sonnet-4-20250514"}}
+			},
 			wantErr: false,
 		},
 		{
@@ -397,9 +400,10 @@ func TestValidate_OCRTool(t *testing.T) {
 		wantErr bool
 	}{
 		{"", false},
-		{"qari", false},
+		{"paddleocr-vl", false},
+		{"qari", true}, // removed 2026-12-12
 		{"unknown-ocr", true},
-		{"Qari", true}, // case-sensitive
+		{"PaddleOCR-VL", true}, // case-sensitive
 	}
 	for _, tt := range tests {
 		t.Run(tt.tool, func(t *testing.T) {
@@ -584,5 +588,14 @@ func TestValidate_ContextWindow(t *testing.T) {
 		if (err != nil) != tt.wantErr {
 			t.Errorf("context_window=%d: Validate() error = %v, wantErr %v", tt.window, err, tt.wantErr)
 		}
+	}
+}
+
+func TestValidate_OCRTool_qari_names_its_replacement(t *testing.T) {
+	cfg := validBase()
+	cfg.OCR.Tool = "qari"
+	err := cfg.Validate()
+	if err == nil || !strings.Contains(err.Error(), `"paddleocr-vl"`) || !strings.Contains(err.Error(), "removed") {
+		t.Errorf("Validate() error = %v, want one that says qari was removed and names paddleocr-vl", err)
 	}
 }

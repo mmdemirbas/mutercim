@@ -1,12 +1,13 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/mmdemirbas/mutercim/internal/config"
 	"github.com/mmdemirbas/mutercim/internal/display"
-	"github.com/mmdemirbas/mutercim/internal/docker"
 	"github.com/mmdemirbas/mutercim/internal/model"
 	"github.com/mmdemirbas/mutercim/internal/ocr"
 	"github.com/mmdemirbas/mutercim/internal/pipeline"
@@ -19,7 +20,7 @@ func newOCRCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "ocr",
 		Short: "(Phase 3) Extract text from page images using OCR",
-		Long:  "Runs OCR on page images using layout regions if available. Requires Docker for the Qari-OCR tool.",
+		Long:  "Runs OCR on page images using layout regions if available. The paddleocr-vl tool runs natively on the host through uv.",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			ws, err := workspace.Discover(".")
 			if err != nil {
@@ -39,11 +40,6 @@ func newOCRCmd() *cobra.Command {
 			if cfg.OCR.Tool == "" {
 				fmt.Println("OCR is disabled (ocr.tool not configured). The read phase will use vision LLM for text extraction.")
 				return nil
-			}
-
-			// Preflight: check Docker (OCR tools run in containers)
-			if err := docker.CheckAvailable(cmd.Context()); err != nil {
-				return err
 			}
 
 			// Determine page range: CLI flag > all
@@ -71,10 +67,11 @@ func newOCRCmd() *cobra.Command {
 			logger := slog.Default()
 
 			// Create OCR tool
-			tool := ocr.NewToolWithBackend(cfg.OCR.Tool, cfg.OCR.Backend)
+			tool := ocr.NewTool(cfg.OCR.Tool)
 			if tool == nil {
 				return fmt.Errorf("unknown OCR tool: %q", cfg.OCR.Tool)
 			}
+			defer stopOCRTool(tool, logger)
 			_, err = pipeline.OCR(cmd.Context(), pipeline.OCROptions{
 				Workspace: ws,
 				Config:    cfg,
@@ -89,4 +86,21 @@ func newOCRCmd() *cobra.Command {
 	}
 
 	return cmd
+}
+
+// ocrStopTimeout bounds how long stopping the OCR tool may take when a run
+// ends; the tool's own stop escalates to SIGKILL well before it.
+const ocrStopTimeout = 30 * time.Second
+
+// stopOCRTool stops an OCR tool when a run ends, however it ends: success,
+// error or a cancelled context (Ctrl-C). A native tool runs its model server
+// in a process group of its own, which outlives mutercim unless stopped here.
+// It uses a fresh context so a cancelled run still waits for the server to
+// exit.
+func stopOCRTool(tool ocr.Tool, logger *slog.Logger) {
+	ctx, cancel := context.WithTimeout(context.Background(), ocrStopTimeout)
+	defer cancel()
+	if err := tool.Stop(ctx); err != nil {
+		logger.Warn("failed to stop ocr tool", "tool", tool.Name(), "error", err)
+	}
 }

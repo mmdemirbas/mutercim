@@ -122,15 +122,11 @@ func newAllCmd() *cobra.Command {
 				logger.Info("ocr tool disabled, skipping ocr phase")
 			} else {
 				logger.Info("=== Phase 3: OCR ===")
-				ocrTool := ocr.NewToolWithBackend(cfg.OCR.Tool, cfg.OCR.Backend)
+				ocrTool := ocr.NewTool(cfg.OCR.Tool)
 				if ocrTool == nil {
 					return fmt.Errorf("unknown OCR tool: %q", cfg.OCR.Tool)
 				}
-				defer func() {
-					if err := ocrTool.Stop(cmd.Context()); err != nil {
-						logger.Warn("failed to stop ocr container", "error", err)
-					}
-				}()
+				defer stopOCRTool(ocrTool, logger)
 				if _, err := pipeline.OCR(cmd.Context(), pipeline.OCROptions{
 					Workspace: ws,
 					Config:    cfg,

@@ -16,8 +16,8 @@ func TestOCRPage_JSONRoundTrip(t *testing.T) {
 			page: OCRPage{
 				Version:    "1.0",
 				PageNumber: 5,
-				Tool:       "qari",
-				Model:      "qari-v1",
+				Tool:       "paddleocr-vl",
+				Model:      "PaddlePaddle/PaddleOCR-VL-1.8@104b2c07",
 				ElapsedMs:  1234,
 				Regions: []OCRRegion{
 					{ID: "r1", Text: "bismillah", ElapsedMs: 100},
@@ -30,8 +30,8 @@ func TestOCRPage_JSONRoundTrip(t *testing.T) {
 			page: OCRPage{
 				Version:    "1.0",
 				PageNumber: 1,
-				Tool:       "qari",
-				Model:      "qari-v1",
+				Tool:       "paddleocr-vl",
+				Model:      "PaddlePaddle/PaddleOCR-VL-1.8@104b2c07",
 				ElapsedMs:  500,
 				FullText:   "full page text content here",
 			},
@@ -41,8 +41,8 @@ func TestOCRPage_JSONRoundTrip(t *testing.T) {
 			page: OCRPage{
 				Version:    "1.0",
 				PageNumber: 3,
-				Tool:       "qari",
-				Model:      "qari-v1",
+				Tool:       "paddleocr-vl",
+				Model:      "PaddlePaddle/PaddleOCR-VL-1.8@104b2c07",
 				ElapsedMs:  0,
 			},
 		},
@@ -51,8 +51,8 @@ func TestOCRPage_JSONRoundTrip(t *testing.T) {
 			page: OCRPage{
 				Version:    "2.0",
 				PageNumber: 10,
-				Tool:       "qari",
-				Model:      "qari-v2",
+				Tool:       "paddleocr-vl",
+				Model:      "PaddlePaddle/PaddleOCR-VL-1.8@00000000",
 				ElapsedMs:  42,
 				Regions:    []OCRRegion{{ID: "r1", Text: "solo region", ElapsedMs: 42}},
 			},
@@ -62,8 +62,8 @@ func TestOCRPage_JSONRoundTrip(t *testing.T) {
 			page: OCRPage{
 				Version:    "1.0",
 				PageNumber: 7,
-				Tool:       "qari",
-				Model:      "qari-v1",
+				Tool:       "paddleocr-vl",
+				Model:      "PaddlePaddle/PaddleOCR-VL-1.8@104b2c07",
 				ElapsedMs:  10,
 				Regions:    []OCRRegion{{ID: "r1", Text: "", ElapsedMs: 0}},
 			},
@@ -103,6 +103,10 @@ func TestOCRRegion_JSONRoundTrip(t *testing.T) {
 			region: OCRRegion{ID: "r2", Text: "", ElapsedMs: 0},
 		},
 		{
+			name:   "warnings",
+			region: OCRRegion{ID: "r4", Text: "\uFDFA", Warnings: []string{OCRWarningHonorific, OCRWarningTokenCap}},
+		},
+		{
 			name:   "unicode text",
 			region: OCRRegion{ID: "r3", Text: "\u0628\u0633\u0645 \u0627\u0644\u0644\u0647 \u0627\u0644\u0631\u062d\u0645\u0646 \u0627\u0644\u0631\u062d\u064a\u0645", ElapsedMs: 300},
 		},
@@ -120,7 +124,7 @@ func TestOCRRegion_JSONRoundTrip(t *testing.T) {
 				t.Fatalf("Unmarshal() error = %v", err)
 			}
 
-			if got != tt.region {
+			if !reflect.DeepEqual(got, tt.region) {
 				t.Errorf("round-trip mismatch: got %+v, want %+v", got, tt.region)
 			}
 		})
@@ -129,8 +133,8 @@ func TestOCRRegion_JSONRoundTrip(t *testing.T) {
 
 func TestOCRReport_JSONRoundTrip(t *testing.T) {
 	report := OCRReport{
-		Tool:            "qari",
-		Model:           "qari-v1",
+		Tool:            "paddleocr-vl",
+		Model:           "PaddlePaddle/PaddleOCR-VL-1.8@104b2c07",
 		PagesProcessed:  50,
 		PagesFailed:     2,
 		AvgMs:           800,
@@ -156,8 +160,8 @@ func TestOCRPage_JSONOmitsEmptyFields(t *testing.T) {
 	page := OCRPage{
 		Version:    "1.0",
 		PageNumber: 1,
-		Tool:       "qari",
-		Model:      "qari-v1",
+		Tool:       "paddleocr-vl",
+		Model:      "PaddlePaddle/PaddleOCR-VL-1.8@104b2c07",
 		ElapsedMs:  100,
 		// Regions and FullText intentionally empty
 	}

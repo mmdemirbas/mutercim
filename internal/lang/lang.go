@@ -3,7 +3,7 @@
 // A Profile is the language-agnostic vehicle for behaviour that today is
 // scattered as Arabic-specific defaults across the codebase: RTL hints
 // for renderers, the Adab corpus injected into translate prompts, the
-// Qari OCR dispatch, and the 2-column reading-order fixup for Arabic
+// PaddleOCR-VL OCR dispatch, and the 2-column reading-order fixup for Arabic
 // Islamic books.
 //
 // Profiles are looked up by ISO 639-1 source-language code from the
@@ -32,7 +32,7 @@ type Profile interface {
 	ScriptDetect(text string) bool
 
 	// OcrOverride returns the preferred OCR tool name for this language,
-	// or empty to use the global OCR config. e.g. Arabic returns "qari".
+	// or empty to use the global OCR config. e.g. Arabic returns "paddleocr-vl".
 	OcrOverride() string
 
 	// ReadingOrderFixup post-processes a region list to repair

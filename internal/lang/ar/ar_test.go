@@ -21,9 +21,9 @@ func TestProfile_RenderingHints_DeclaresRTL(t *testing.T) {
 	}
 }
 
-func TestProfile_OcrOverride_IsQari(t *testing.T) {
-	if got := (Profile{}).OcrOverride(); got != "qari" {
-		t.Errorf("OcrOverride should be qari, got %q", got)
+func TestProfile_OcrOverride_IsPaddleOCRVL(t *testing.T) {
+	if got := (Profile{}).OcrOverride(); got != "paddleocr-vl" {
+		t.Errorf("OcrOverride should be paddleocr-vl, got %q", got)
 	}
 }
 
@@ -148,8 +148,8 @@ func TestRegister_InstallsProfile(t *testing.T) {
 	if p.Code() != "ar" {
 		t.Errorf("after Register, lang.Get(\"ar\") should return ar profile, got code %q", p.Code())
 	}
-	if p.OcrOverride() != "qari" {
-		t.Errorf("Get(\"ar\").OcrOverride() = %q, want \"qari\"", p.OcrOverride())
+	if p.OcrOverride() != "paddleocr-vl" {
+		t.Errorf("Get(\"ar\").OcrOverride() = %q, want \"paddleocr-vl\"", p.OcrOverride())
 	}
 }
 

@@ -1,19 +1,23 @@
 package pipeline
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/mmdemirbas/mutercim/internal/model"
+	"github.com/mmdemirbas/mutercim/internal/ocr"
 )
 
 func TestLoadOCRPage_RoundTrip(t *testing.T) {
 	page := &model.OCRPage{
 		Version:    "1.0",
 		PageNumber: 42,
-		Tool:       "qari",
+		Tool:       "paddleocr-vl",
 		FullText:   "بسم الله الرحمن الرحيم",
 		Regions: []model.OCRRegion{
 			{ID: "r1", Text: "header text", ElapsedMs: 100},
@@ -40,8 +44,8 @@ func TestLoadOCRPage_RoundTrip(t *testing.T) {
 	if loaded.PageNumber != 42 {
 		t.Errorf("PageNumber = %d, want 42", loaded.PageNumber)
 	}
-	if loaded.Tool != "qari" {
-		t.Errorf("Tool = %q, want qari", loaded.Tool)
+	if loaded.Tool != "paddleocr-vl" {
+		t.Errorf("Tool = %q, want paddleocr-vl", loaded.Tool)
 	}
 	if loaded.FullText != page.FullText {
 		t.Errorf("FullText mismatch")
@@ -111,5 +115,44 @@ func TestLoadLayoutPage_RoundTrip(t *testing.T) {
 	}
 	if loaded.Regions[0].Confidence != 0.95 {
 		t.Errorf("Confidence = %v, want 0.95", loaded.Regions[0].Confidence)
+	}
+}
+
+// fakeOCRTool answers every page with the same full-page text.
+type fakeOCRTool struct {
+	text    string
+	stopped bool
+}
+
+func (f *fakeOCRTool) Name() string                   { return "fake" }
+func (f *fakeOCRTool) Start(_ context.Context) error  { return nil }
+func (f *fakeOCRTool) Stop(_ context.Context) error   { f.stopped = true; return nil }
+func (f *fakeOCRTool) IsReady(_ context.Context) bool { return true }
+func (f *fakeOCRTool) RecognizeRegions(_ context.Context, _ string, regions []ocr.RegionInput) (*ocr.Result, error) {
+	res := &ocr.Result{Model: "fake-model"}
+	for _, r := range regions {
+		res.Regions = append(res.Regions, ocr.RegionResult{ID: r.ID, Text: f.text})
+	}
+	return res, nil
+}
+func (f *fakeOCRTool) RecognizeFullPage(_ context.Context, _ string) (*ocr.Result, error) {
+	return &ocr.Result{FullText: f.text, Model: "fake-model"}, nil
+}
+
+func TestOCR_postprocesses_the_reading_and_keeps_its_warnings(t *testing.T) {
+	ws, cfg := setupReadWorkspace(t, "book", "001.png")
+	tool := &fakeOCRTool{text: "الأنفاس " + strings.Repeat("_", 48) + " حرف الألف\nعن أبي هريرة ﷺ\n" + `\(= [130]\)`}
+	if _, err := OCR(context.Background(), OCROptions{Workspace: ws, Config: cfg, Tool: tool}); err != nil {
+		t.Fatalf("OCR: %v", err)
+	}
+	page, err := loadOCRPage(filepath.Join(ws.OcrDir(), "book", "001.json"))
+	if err != nil {
+		t.Fatalf("load ocr page: %v", err)
+	}
+	if want := "الأنفاس حرف الألف\nعن أبي هريرة ﷺ\n130"; page.FullText != want {
+		t.Errorf("FullText = %q, want %q", page.FullText, want)
+	}
+	if want := []string{model.OCRWarningHonorific}; !reflect.DeepEqual(page.Warnings, want) {
+		t.Errorf("Warnings = %v, want %v", page.Warnings, want)
 	}
 }

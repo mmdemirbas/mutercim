@@ -1,8 +1,8 @@
 // Package pyhelper provides uv-managed Python tool lifecycle helpers.
 //
-// Each Python-based external tool (qari-ocr, doclayout-yolo, surya) can be
-// run either via Docker (the existing default path) or via a uv-managed
-// virtualenv directly on the host (this package). The uv path eliminates
+// Python-based external tools run either via Docker (doclayout-yolo and
+// surya by default) or via a uv-managed virtualenv directly on the host
+// (this package; paddleocr-vl runs only this way, for MPS access). The uv path eliminates
 // the Docker dependency for Python tools — they run as native subprocesses
 // against pinned wheels under python-tools/<tool>/.
 //
@@ -10,7 +10,7 @@
 // EnsureProject set up the environment; Server.Start spawns a long-running
 // HTTP server, polls /health until ready, and exposes the assigned port.
 // Server.Stop terminates the process and waits for exit. The HTTP request
-// surface itself stays in each tool's own package (qari.go, etc.) — this
+// surface itself stays in each tool's own package (internal/ocr/paddleocr_vl.go, etc.) — this
 // helper only owns process lifecycle.
 package pyhelper
 

@@ -55,3 +55,6 @@ __pycache__/
 
 # Scratch (working files that need not survive)
 /tmp/
+
+# uv virtualenvs of the Python tools (python-tools/<tool>/.venv)
+.venv/

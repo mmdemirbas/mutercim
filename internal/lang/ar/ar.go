@@ -9,8 +9,9 @@
 //     Arabic readers expect right-to-left. The geometry fixup here is
 //     the load-bearing patch flagged in notes/2026-05-12-spikes.md.
 //   - "rtl" rendering hint for downstream LaTeX/Typst/docx writers.
-//   - "qari" OCR override (Qari-OCR v0.3, Arabic-specialized — currently
-//     the only language-aware OCR override, but the surface generalizes).
+//   - "paddleocr-vl" OCR override (PaddleOCR-VL-1.8, measured on the Arabic
+//     gold set — currently the only language-aware OCR override, but the
+//     surface generalizes).
 package ar
 
 import (
@@ -68,10 +69,10 @@ func isArabicIndicDigit(r rune) bool {
 	return (r >= 0x0660 && r <= 0x0669) || (r >= 0x06F0 && r <= 0x06F9)
 }
 
-// OcrOverride returns "qari" — Qari-OCR v0.3 (NAMAA-Space) is the
-// Arabic-specialized OCR validated for diacritic-heavy text in
-// KITAB-Bench (WER 0.16 / CER 0.06 per its model card).
-func (Profile) OcrOverride() string { return "qari" }
+// OcrOverride returns "paddleocr-vl": on the 10-page Arabic gold set it
+// scored 4.43% CER where Qari-OCR v0.3 scored 77% with its HTML removed
+// (eval/altin/RESULTS-2026-12.md).
+func (Profile) OcrOverride() string { return "paddleocr-vl" }
 
 // RenderingHints declares dir=rtl so LaTeX/Typst/docx writers can flip
 // paragraph direction without hardcoding the source language.

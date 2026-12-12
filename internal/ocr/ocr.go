@@ -22,23 +22,32 @@ type RegionResult struct {
 	ID        string
 	Text      string
 	ElapsedMs int
+	// HitTokenCap is true when the reading stopped at the model's token
+	// limit, so the end of the region may be missing.
+	HitTokenCap bool
+	// Warnings are set by PostProcess (model.OCRWarning* values).
+	Warnings []string
 }
 
 // Result is the full OCR result for a page.
 type Result struct {
 	Regions  []RegionResult // populated when layout regions are provided
 	FullText string         // populated when no layout regions (full page OCR)
-	Model    string
-	TotalMs  int
+	// FullTextHitTokenCap and FullTextWarnings are RegionResult's
+	// HitTokenCap and Warnings for FullText.
+	FullTextHitTokenCap bool
+	FullTextWarnings    []string
+	Model               string
+	TotalMs             int
 }
 
 // Tool is the interface for OCR implementations.
 type Tool interface {
-	// Name returns the tool identifier (e.g. "qari").
+	// Name returns the tool identifier (e.g. "paddleocr-vl").
 	Name() string
-	// Start starts the OCR tool (e.g. launches a Docker container).
+	// Start starts the OCR tool (e.g. launches its model server).
 	Start(ctx context.Context) error
-	// Stop stops the OCR tool (e.g. stops the Docker container).
+	// Stop stops the OCR tool and everything Start launched.
 	Stop(ctx context.Context) error
 	// IsReady reports whether the OCR tool is ready to accept requests.
 	IsReady(ctx context.Context) bool
@@ -48,29 +57,12 @@ type Tool interface {
 	RecognizeFullPage(ctx context.Context, imagePath string) (*Result, error)
 }
 
-// NewTool creates an OCR tool by name.
-// Known names: "qari".
+// NewTool creates an OCR tool by name. Known names: "paddleocr-vl".
 // Returns nil for empty or unknown names (OCR disabled).
 func NewTool(name string) Tool {
-	return NewToolWithBackend(name, "")
-}
-
-// NewToolWithBackend creates an OCR tool by name with an explicit backend.
-//
-// Backends:
-//   - "" or "docker" — run the tool inside a Docker container (default, the
-//     historically validated path).
-//   - "uv" — run the tool as a uv-managed Python subprocess on the host.
-//     Requires `uv` installed and the matching python-tools/<tool>/ directory.
-//     Adds a model auto-download on first run.
-//
-// Returns nil for empty or unknown tool names (OCR disabled).
-func NewToolWithBackend(name, backend string) Tool {
 	switch name {
-	case "qari":
-		t := NewQariTool("")
-		t.Backend = backend
-		return t
+	case ToolPaddleOCRVL:
+		return NewPaddleOCRVLTool()
 	default:
 		return nil
 	}
