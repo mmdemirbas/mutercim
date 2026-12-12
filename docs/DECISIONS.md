@@ -579,6 +579,13 @@ What it means for the work:
   is weak: honorific glyphs, disagreement with the glyph reader on a
   born-digital PDF, low confidence), and showing a token estimate before a
   cloud run starts.
+- Done 2026-12-12: `ocr.tool: paddleocr-vl` replaces Qari (removed; `qari`
+  now fails validation naming it). It runs natively through uv on MPS, at the
+  race's pinned versions and revision; `ocr.backend` is gone. The stage removes
+  rule lines and LaTeX page numbers and flags honorific regions (warning
+  `honorific`, glyphs unchanged). Through the tool the 10 gold pages read
+  byte-identical to the race (4.43%); after the filters 2.93% (Anfas 2.34%,
+  Riyaz 3.45%). Scores: `arsiv/altin-set/scores/paddleocr-vl-tool/`.
 
 Status: DECIDED (owner, 2026-12-12).
 
