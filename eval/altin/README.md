@@ -364,6 +364,23 @@ disputed word was charged; both are now covered by tests. Both runs are
 flagged `BUILT-BY-READER` on every page, as they should be; see Limits for
 which reader can be scored cleanly where.
 
+## Readers for the race (`readers/`)
+
+Runners that score a reader against this set; results in
+`RESULTS-2026-12.md`. Each local runner reads the region crops (not
+separators) and writes `ARSIV/readers/<reader>/<page>.txt` plus a
+`.meta.json` with per-region seconds and settings; heavy steps go through the
+ajans heavy-run gate.
+
+| File | What |
+|---|---|
+| `readers/paddleocr_vl.py` | PaddleOCR-VL-1.8 via Transformers on MPS (pinned versions in its header) |
+| `readers/qari.py` | Qari-OCR v0.3 as `python-tools/qari-ocr/server.py` runs it |
+| `readers/strip_html.py` | Qari's output with its HTML markup removed (second row) |
+| `readers/score_race.sh` | `score.py` per reader and book into `ARSIV/scores/race-2026-12-12/` |
+| `readers/race_table.py` | the results table from those json files |
+| `readers/error_classes.py` | word-level differences by kind (harakat, letters, honorific, ...) |
+
 ## Rebuild
 
 ```
