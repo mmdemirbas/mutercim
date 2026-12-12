@@ -232,8 +232,46 @@ answers, and prints how many decisions and disputes were settled. A chosen
 reading or typed form replaces every member of the group (in canonical form;
 open disputes' offsets are moved to match); "Emin değilim", no answer, or a
 reading that is no longer a candidate leave the spot disputed and out of
-scoring. `reference/` is never changed, so a re-run starts from the same
-input; with no answers `final/` equals `reference/`.
+scoring. Every region text in `final/` is then put into the lafz convention
+(see Normalisation). `reference/` and `answers.json` are never changed, so a
+re-run starts from the same input; with no answers `final/` equals
+`reference/` with the lafz convention applied.
+
+**Whom his choices agreed with** (64 candidate choices, from `answers.json`;
+base source first):
+
+| Book | Kind | Base won | Other won |
+|---|---|---|---|
+| Anfas (glyph vs Claude) | harakat | glyph 21 | Claude 0 |
+| Anfas | honorific | glyph 2 | Claude 0 |
+| Anfas | letters | glyph 2 | Claude 12 |
+| Anfas | spacing | glyph 0 | Claude 9 |
+| Anfas | unread | glyph 0 | Claude 2 |
+| Riyaz (Claude vs Gemini) | harakat | Claude 8 | Gemini 5 |
+| Riyaz | letters | Claude 0 | Gemini 2 |
+| Riyaz | unread | Claude 1 | Gemini 0 |
+
+Plus 2 typed: `anfas2-569` running head الأنفاس (glyph had الأنغاس, Claude
+nothing) and `riyaz-116` نَجِيحٍ (neither source had it). 2 "Emin değilim"
+stay open and out of scoring: `anfas1-011` (hadith gloss, unread) and
+`anfas1-389` (وَأَسمَنُها, harakat).
+
+## Transcription policy (owner, 2026-12-12)
+
+The rules he applied while settling the decisions; the gold follows them.
+
+1. **The print as printed.** No corrections at this stage. Where the print
+   lacks a shadda or a haraka that grammar needs, the gold lacks it too, and
+   a reader that supplies the right mark is wrong here. Corrections are a
+   later pipeline stage.
+2. **Spacing as printed.** Where the print has no space, the gold has none.
+3. **The lafz of Allah is always اللّٰه** (shadda + dagger alif), because the
+   print draws the ligature with those marks and not every font has the
+   ligature glyph. This is an encoding convention, not a reading;
+   `norm.lafz` applies it everywhere (Normalisation).
+4. **Running head:** in print the section title comes first and the book name
+   (الأنفاس) after it. Where a reader moved the book name ahead of the section
+   title, that spot is empty.
 
 ## Normalisation (`norm.py`, the one place)
 
@@ -251,6 +289,18 @@ input; with no answers `final/` equals `reference/`.
    punctuation or between a digit and a non-digit is removed.
 
 Not folded: hamza forms, ى/ي, ة/ه, quote styles, the Arabic comma.
+
+**Lafz convention, after canonical (`norm.lafz`, `lafz_tagged`).** A word is
+a maximal run of Arabic letters and harakat. If its letters are الله, والله,
+فالله, بالله, تالله, وبالله, وتالله, فبالله, لله, ولله or فلله, the marks after
+the lam before the final ه become exactly U+0651 U+0670 (shadda, dagger
+alif). Marks on ه (the case vowel) and on other letters stay: لِلَّهِ →
+لِلّٰهِ. اللهم, اللهب, اللهو, له, كلله are left alone; ﷲ arrives already folded
+to الله by step 2. It is idempotent. It stays outside `canonical()` on
+purpose: merge groups, decision ids (`sha1(group)`) and the keys of
+`answers.json` derive from canonical candidate texts, so changing
+`canonical()` would orphan the owner's answers. `apply.py` applies it to
+`final/`; `score.py` to the reference and the output.
 "Harakat" for CER-without-harakat: U+064B-U+065F, U+0670 (dagger alif),
 U+06D6-U+06ED (Quranic marks, including the ayah-end ۝).
 
@@ -264,6 +314,10 @@ uv run eval/altin/score.py arsiv/altin-set <reader dir> [--pages ...] [--json ou
   output, divided by the reference character count, summed over regions and
   pages.
 - **CER-noharakat**: the same after removing harakat on both sides.
+- **Lafz spelling is not charged.** Reference and output both get the lafz
+  convention after canonical form, so an output writing الله, ﷲ or اللَّه
+  matches اللّٰه; the case vowel on its ه still counts in CER. The convention
+  adds two characters per lafz to the reference's count.
 - **Honorifics**: reference honorific glyphs the alignment pairs with the same
   glyph, out of all; plus the count of honorific glyphs in the output where
   the reference has none. A spelled-out honorific counts as a miss.
@@ -283,11 +337,13 @@ uv run eval/altin/score.py arsiv/altin-set <reader dir> [--pages ...] [--json ou
 - Unmatched reference region: all its characters count as deleted. Unmatched
   output region: all its characters count as inserted.
 
-Tests: `task eval:altin:test`. `test_altin.py` (40 cases) pins each
-normalisation rule, the dispute finder and each metric on hand-made strings;
-`test_review.py` (25) pins decisions and their Turkish mark names, applying
-answers (groups, offsets, inserted and deleted words, stale answers, the real
-set reproduced with no answers), the answer file under concurrent threads,
+Tests: `task eval:altin:test`. `test_altin.py` (75 cases) pins each
+normalisation rule and the lafz convention (every skeleton, the non-matches,
+ﷲ, idempotence, tags), the dispute finder and each metric on hand-made
+strings; `test_review.py` (26) pins decisions and their Turkish mark names, applying
+answers (groups, offsets, inserted and deleted words, stale answers, open
+disputes moved by the lafz convention, the real set reproduced with no
+answers), the answer file under concurrent threads,
 processes and HTTP taps, a crash mid-write, and the server's refusals.
 
 ## Sanity run
@@ -330,6 +386,10 @@ reading the owner's file only.
 
 - Until the owner answers, the reference text inside a dispute is the base
   source's version, `[?]` included; it is masked, not scored.
+- **mutercim's own output must follow the lafz convention too.** اللّٰه with
+  shadda + dagger alif is the owner's requirement for the pipeline's output,
+  not only an eval rule; the scorer forgives the spelling, the product must
+  not rely on that.
 - Two sources per page, both models or model-adjacent for Riyaz (Claude and
   Gemini). Where both read a haraka the same wrong way, nothing flags it.
 - **No page scores Claude cleanly.** Claude was a source on all ten pages
