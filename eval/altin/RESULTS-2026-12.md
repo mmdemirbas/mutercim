@@ -19,20 +19,26 @@ the measurement. Since every output carries the gold's region ids, **Order is
 
 | Reader | Book | Pages | Chars | CER | CER-noharakat | Honorifics | False honorifics | Built by reader |
 |---|---|---:|---:|---:|---:|---:|---:|---|
-| PaddleOCR-VL-1.8 | Anfas | 6 | 8,528 | 5.32% | 4.68% | 62/80 | 1 | no |
+| PaddleOCR-VL-1.8 | Anfas | 6 | 8,548 | 5.25% | 4.58% | 62/80 | 1 | no |
 | PaddleOCR-VL-1.8 | Riyaz | 4 | 9,768 | 3.71% | 2.02% | 16/28 | 0 | no |
-| PaddleOCR-VL-1.8 | all | 10 | 18,296 | 4.46% | 3.35% | 78/108 | 1 | no |
-| Qari v0.3, raw | Anfas | 6 | 8,528 | 163.99% | 203.80% | 0/80 | 0 | no |
+| PaddleOCR-VL-1.8 | all | 10 | 18,316 | 4.43% | 3.30% | 78/108 | 1 | no |
+| Qari v0.3, raw | Anfas | 6 | 8,548 | 191.11% | 203.56% | 0/80 | 0 | no |
 | Qari v0.3, raw | Riyaz | 4 | 9,768 | 168.61% | 182.77% | 0/28 | 0 | no |
-| Qari v0.3, raw | all | 10 | 18,296 | 166.46% | 193.28% | 0/108 | 0 | no |
-| Qari v0.3, HTML removed | Anfas | 6 | 8,528 | 64.08% | 69.25% | 0/80 | 0 | no |
+| Qari v0.3, raw | all | 10 | 18,316 | 179.11% | 193.17% | 0/108 | 0 | no |
+| Qari v0.3, HTML removed | Anfas | 6 | 8,548 | 71.00% | 69.16% | 0/80 | 0 | no |
 | Qari v0.3, HTML removed | Riyaz | 4 | 9,768 | 81.58% | 71.66% | 0/28 | 0 | no |
-| Qari v0.3, HTML removed | all | 10 | 18,296 | 73.43% | 70.46% | 0/108 | 0 | no |
-| Gemini (Antigravity) | Anfas | 6 | 8,528 | 0.28% | 0.18% | 74/80 | 0 | no |
+| Qari v0.3, HTML removed | all | 10 | 18,316 | 76.64% | 70.41% | 0/108 | 0 | no |
+| Gemini (Antigravity) | Anfas | 6 | 8,548 | 0.19% | 0.08% | 74/80 | 0 | no |
 | Gemini (Antigravity) | Riyaz | 4 | 9,768 | 0.15% | 0.04% | 28/28 | 0 | **4 of 4: upper bound** |
-| glyph-id reader | Anfas | 6 | 8,528 | 1.50% | 1.19% | 80/80 | 0 | **6 of 6: upper bound** |
-| Claude | Anfas | 6 | 8,528 | 0.50% | 0.37% | 74/80 | 0 | **6 of 6: upper bound** |
+| glyph-id reader | Anfas | 6 | 8,548 | 1.42% | 1.10% | 80/80 | 0 | **6 of 6: upper bound** |
+| Claude | Anfas | 6 | 8,548 | 0.61% | 0.47% | 74/80 | 0 | **6 of 6: upper bound** |
 | Claude | Riyaz | 4 | 9,768 | 0.16% | 0.03% | 28/28 | 0 | **4 of 4: upper bound** |
+
+Scored against the gold as of the owner's last two answers (2026-12-12,
+afternoon): the `anfas1-389` running head now ends in الأنفاس and its one
+"unsure" spot is settled without sukun. The first published table predates
+them; its Anfas numbers were 0.28% for Gemini, 0.50% for Claude, 1.50% for
+the glyph reader, 5.32% for PaddleOCR-VL and 64.08% for Qari without HTML.
 
 Read the flags before the numbers. A reader that built a page's reference
 had its text accepted unchecked wherever it agreed with the other source, so
@@ -43,6 +49,14 @@ count, and Qari's loops insert more characters than the reference holds.
 
 Metrics are `score.py`'s (README "Metrics"): edits over reference characters,
 summed over regions and pages; spots the owner left open are masked.
+
+**A masked spot excuses whatever a reader wrote there, however long.**
+Measured when the owner settled the one-word spot on `anfas1-389`: Qari's
+CER on that page went from 287% to 485%, because about 2,350 characters of
+a token-cap loop had been sitting inside the masked span. One open spot is
+left (`anfas1-011`, the hadith gloss); Qari's and PaddleOCR-VL's numbers
+there may still be understated. `score.py` should cap what a masked span
+absorbs before the next race.
 
 ## How each reader ran
 
@@ -73,8 +87,8 @@ left aside). Book text is quoted a word or two at a time.
 
 **PaddleOCR-VL-1.8**
 - *Rule lines read as text.* The running head's horizontal rule comes out as a
-  row of `_` or `.`: about 248 of its 454 Anfas edits, so Anfas CER without
-  them is about 2.4%. A post-processing step can remove it.
+  row of `_` or `.`: about 248 of its 454 Anfas edits (counted against the
+  first gold; 449 now), so Anfas CER without them is about 2.4%. A post-processing step can remove it.
 - *Honorific glyph confusion.* ﵁ (radiya Allahu anhu) read as ﷺ: 26 stretches;
   this is most of the 30 missed honorifics.
 - *Dropped marks*, the largest class by count on Riyaz: shadda (مُتَّفَقٌ →
@@ -107,8 +121,7 @@ left aside). Book text is quoted a word or two at a time.
   مَصايدِهُ (9 harakat stretches in all).
 - *Honorific*: ﵃ read as ﵄ six times; Claude made the same reading, and the
   owner decided ﵃ from the glyph's outline.
-- No invented text, no dropped words. One extra word on `anfas1-389` is a gold
-  error (below).
+- No invented text, no dropped words.
 
 **glyph-id reader (bound)**: text-layer route errors on the bold and Koufi
 faces (final م dropped, ف read as غ in the running head), spaces inside bold
@@ -119,12 +132,17 @@ lacks), ﵃ → ﵄ six times, ى/ي on two Riyaz words.
 
 ## Notes on the gold set
 
-- **`anfas1-389` r01 lacks a word the print has.** The running head reads
-  "… الأنفاس" on the page image; the reference has only the first part.
-  Gemini and Claude both write it and are charged 7 characters for it. Not
-  changed here (`final/` is the owner's); it needs a fix in the reference.
-- On the owner's one "unsure" spot in `anfas1-389` (وَأَسمَنُها, no sukun),
-  Gemini's Anfas reading agrees with the glyph source. The spot stays masked.
+- **`anfas1-389` r01 had lost a word the print has (fixed).** The running
+  head ends in الأنفاس. The merge had bundled two differences into one
+  decision: the glyph source's المذددة الأنغاس (ش read as ذ, ف as غ) against
+  Claude's المشددة, which lacked the book name because Claude had moved it to
+  the front. Neither reading was whole; the owner chose المشددة for the
+  letter and the book name went with the other reading. He then confirmed
+  المشددة الأنفاس, recorded as a typed answer. A decision whose two readings
+  each carry part of the truth is a review-page hazard: the page should show
+  when one group spans two separate differences.
+- The owner's "unsure" spot in `anfas1-389` (وَأَسمَنُها) is settled without
+  sukun, as the glyph source and Gemini (independent on Anfas) read it.
 
 ## What was not run, and why
 
@@ -154,11 +172,11 @@ lacks), ﵃ → ﵄ six times, ى/ي on two Riyaz words.
 ## Recommendation
 
 (Separate from the evidence above.) For mutercim's `ocr` stage, replace Qari
-v0.3 rather than tune it. Basis: on the 10 pages its raw output scores 166%
-CER, 73% with its HTML removed, with 0 of 108 honorifics, and 11 of 57 regions
-looped to the token cap; PaddleOCR-VL-1.8 run the same way scores 4.46% (about
+v0.3 rather than tune it. Basis: on the 10 pages its raw output scores 179%
+CER, 77% with its HTML removed, with 0 of 108 honorifics, and 11 of 57 regions
+looped to the token cap; PaddleOCR-VL-1.8 run the same way scores 4.43% (about
 2.4% on Anfas once the rule-line underscores are removed) with no loops, at a
-comparable local cost. Gemini through Antigravity measured 0.28% on the six
+comparable local cost. Gemini through Antigravity measured 0.19% on the six
 clean Anfas pages, but it is a hosted agent, not a local stage, and it adds
 marks the print lacks. Before switching, measure PaddleOCR-VL with a rule-line
 filter and a ﵁/ﷺ check on more Riyaz pages: four pages are too few to settle

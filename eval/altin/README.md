@@ -242,19 +242,23 @@ base source first):
 
 | Book | Kind | Base won | Other won |
 |---|---|---|---|
-| Anfas (glyph vs Claude) | harakat | glyph 21 | Claude 0 |
+| Anfas (glyph vs Claude) | harakat | glyph 22 | Claude 0 |
 | Anfas | honorific | glyph 2 | Claude 0 |
-| Anfas | letters | glyph 2 | Claude 12 |
+| Anfas | letters | glyph 2 | Claude 11 |
 | Anfas | spacing | glyph 0 | Claude 9 |
 | Anfas | unread | glyph 0 | Claude 2 |
 | Riyaz (Claude vs Gemini) | harakat | Claude 8 | Gemini 5 |
 | Riyaz | letters | Claude 0 | Gemini 2 |
 | Riyaz | unread | Claude 1 | Gemini 0 |
 
-Plus 2 typed: `anfas2-569` running head الأنفاس (glyph had الأنغاس, Claude
-nothing) and `riyaz-116` نَجِيحٍ (neither source had it). 2 "Emin değilim"
-stay open and out of scoring: `anfas1-011` (hadith gloss, unread) and
-`anfas1-389` (وَأَسمَنُها, harakat).
+Plus 3 typed: `anfas2-569` running head الأنفاس (glyph had الأنغاس, Claude
+nothing), `riyaz-116` نَجِيحٍ (neither source had it), and `anfas1-389`
+running head المشددة الأنفاس (the merge had bundled the ش/ذ letter
+difference with the book name's presence, so neither reading was whole; see
+`RESULTS-2026-12.md` "Notes on the gold set"). One "Emin değilim" stays open
+and out of scoring: `anfas1-011` (hadith gloss, unread). The other,
+`anfas1-389` وَأَسمَنُها, the owner settled without sukun on 2026-12-12 after
+Gemini's independent Anfas reading agreed with the glyph source.
 
 ## Transcription policy (owner, 2026-12-12)
 
