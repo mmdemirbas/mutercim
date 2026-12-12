@@ -182,6 +182,101 @@ marks the print lacks. Before switching, measure PaddleOCR-VL with a rule-line
 filter and a ﵁/ﷺ check on more Riyaz pages: four pages are too few to settle
 the scanned case.
 
+## Direct API cost
+
+Question (DECISIONS.md, "Owner decision after the reading race"): what does a
+page cost when mutercim calls a Gemini model directly, one call per region or
+per page, instead of an Antigravity agent session? Measured 2026-12-12 on the
+six clean Anfas pages with `eval/altin/readers/gemini_api.py` (google-genai
+3.9.0, temperature 0, the BRIEF.md rules as the system prompt; the model sees
+no region type). Key: mutercim's own `GEMINI_API_KEY` in `example/.env`.
+
+**The race's model could not be run.** The key is on the free tier, and
+`gemini-4-carbon` is not offered there: every call returned 429 with quota
+`limit: 0` ("Gemini 4 Carbon is not available on the Free tier", price page).
+So the measured rows use the two Gemini models the free tier serves:
+`gemini-4-hydrogen` (same Gemini 4 generation; `countTokens` gives the same
+1,120 image + 34 text tokens per crop for Carbon and Hydrogen) and
+`gemini-3.8-flash`. Hydrogen's free tier allows **20 requests a day per
+model** (from the 429 text); the run used them up after 16 region calls, so
+Hydrogen covers 3 of the 6 pages.
+
+### Measured
+
+Tokens per page, mean and range, from each call's `usage_metadata`. Output
+excludes thinking; both are billed at the output price.
+
+| Run | Calls | Pages | Input | Output | Thinking | s/page | CER | CER-nh | Honorifics |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Hydrogen, default thinking | per region | 3 | 7,898 (7,391–8,892) | 759 (478–903) | 8,042 (5,713–10,454) | 360 | 0.37% | 0.03% | 54/54 |
+| Antigravity (Carbon), same 3 pages | agent | 3 | | | | | 0.19% | 0.13% | 49/54 |
+| 3.8 Flash, default thinking | per page | 6 | 5,815 (3,567–6,980) | 783 (524–942) | 4,962 (1,190–11,813) | 97 | 1.12% | 0.60% | 74/80 |
+| 3.8 Flash, thinking `low` | per page | 6 | 5,815 (3,567–6,980) | 774 (506–922) | 0 | 20 | 0.76% | 0.42% | 74/80 |
+| Antigravity (Carbon), all 6 pages | agent | 6 | ~27k | ~16k | (in output) | ~140 | 0.19% | 0.08% | 74/80 |
+
+Per call (Hydrogen, 16 region calls): input 1,439–1,501 tokens, of which
+1,050–1,112 are the image and 389 the system prompt; output 4–714; thinking
+101–3,971, the most on body regions. In a per-page call each crop still costs
+about 1,090 image tokens; the page call saves only the repeated system
+prompt. The Antigravity row is the ajans session record quoted in
+DECISIONS.md (plus ~132k cache-read tokens a page), not a per-call count.
+
+What the rows show:
+- A direct call reads a page with 6k to 17k tokens in all; the agent session
+  used about 43k plus 132k cache reads.
+- Image tokens are almost fixed at ~1,100 per crop, so input scales with the
+  number of regions, not with their size.
+- Thinking is the variable term. On Hydrogen it is 10× the transcribed text;
+  `low` on 3.8 Flash removed it entirely (0 tokens), cut a page from 97 s to
+  20 s, and did not raise CER on these six pages (0.76% against 1.12%; six
+  pages are too few to call that a gain).
+- No direct run reached Antigravity's 0.19%. Hydrogen came closest on its 3
+  pages (0.37% against 0.19% on the same pages), with fewer harakat errors
+  (CER-nh 0.03% against 0.13%) and all 54 honorifics.
+- The seconds include waits on 503 "high demand" answers (Hydrogen, and 3.8
+  Flash on `anfas1-305`); they are not a model speed.
+
+Scores: `arsiv/altin-set/scores/gemini-api-2026-12-12/`. Scored with
+`--reader-name gemini`; none of these readers built an Anfas reference.
+
+### Projection (estimates, not measured)
+
+Per-page mean × pages; assumes a Riyaz page has as many regions and as much
+text as these Anfas pages. Prices: paid tier, standard, per 1M tokens, from
+<https://ai.google.dev/gemini-api/docs/pricing> read 2026-12-12: Carbon $4 in
+/ $20 out, Hydrogen $1.50 / $7.50, 3.8 Flash $0.75 / $3.75 until 2026-12-31
+and $1.50 / $7.50 from 2027-01-01. Output price includes thinking.
+
+| Run | $ per page | 100 pages | Riyaz, 761 pages |
+|---|---:|---:|---:|
+| Hydrogen, per region, default thinking | 0.078 | $7.79 | $59 |
+| 3.8 Flash, per page, default thinking (2026 / 2027 price) | 0.026 / 0.052 | $2.59 / $5.18 | $20 / $39 |
+| 3.8 Flash, per page, thinking `low` (2026 / 2027 price) | 0.0073 / 0.015 | $0.73 / $1.45 | $5.53 / $11 |
+| Carbon, per region, **estimate**: Hydrogen's input; output from none to Hydrogen's thinking | 0.047–0.21 | $4.68–$20.76 | $36–$158 |
+| Antigravity session at Carbon API prices, **hypothetical** (164k in, 96k out, 790k cache at $0.20 over 6 pages) | 0.46 | $46 | $347 |
+
+Billing does not apply to this key today: it is on the free tier, which
+prices Hydrogen and 3.8 Flash at zero but limits them. At 20 requests a day,
+Hydrogen reads 4 pages a day per region or 20 per page, so Riyaz would take
+38 days in per-page calls. The free tier lets Google use the content to
+improve its products (price page, "Used to improve our products: Yes"); the
+paid tier does not. Carbon needs a paid (billing-enabled) key.
+
+Not run: Carbon (needs billing); Hydrogen on `anfas1-389`, `anfas2-400`,
+`anfas2-569` and with thinking `low` (daily quota gone; it resets about 18 h
+after the run); 3.8 Flash per region; any Riyaz page; `media_resolution`
+below the default (Gemini 4 and 3: 1,120 image tokens by default, 280 at
+`low`, per <https://ai.google.dev/gemini-api/docs/media-resolution>), which
+would cut input but may lose harakat.
+
+```
+A=arsiv/altin-set   # GEMINI_API_KEY from example/.env
+uv run eval/altin/readers/gemini_api.py --model gemini-4-hydrogen $A $A/readers/gemini-api-hydrogen --pages <anfas pages>
+uv run eval/altin/readers/gemini_api.py --model gemini-3.8-flash --per-page [--thinking-level low] $A $A/readers/gemini-api-3.8-flash-page[-low] --pages <anfas pages>
+uv run eval/altin/readers/gemini_api.py --summary $A/readers/<dir>   # token mean / range
+uv run eval/altin/score.py $A $A/readers/<dir> --reader-name gemini --pages <pages read>
+```
+
 ## Re-run
 
 ```
