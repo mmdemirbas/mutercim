@@ -46,6 +46,8 @@ TODO: add before/after screenshots
 - **Go 1.23+** (the project uses Go 1.26, but 1.23+ should work) — for building from source
 - **Docker** — all external tools (pdftoppm, pandoc, DocLayout-YOLO, XeLaTeX) run in containers.
   Container images are built automatically on first use from the `docker/` directory.
+- **uv** — only for the optional `ocr` phase (`ocr.tool: paddleocr-vl`), which runs natively
+  on the host; see [OCR](#ocr).
 - **At least one AI provider API key** — see [Provider authentication](#provider-authentication)
 
 ## Quick start
@@ -211,8 +213,7 @@ layout:
 # OCR phase — text extraction (optional, runs between layout and read)
 # When enabled, the read phase can use text-only LLMs instead of vision models
 ocr:
-  tool: ""                       # "qari" (Qari-OCR v0.3, Arabic-specialized) or "" (disabled)
-  backend: docker                # "docker" (default) or "uv" — uv runs the tool from python-tools/<tool>/
+  tool: ""                       # "paddleocr-vl" (PaddleOCR-VL-1.8, runs natively through uv) or "" (disabled)
 
 # Read phase — structural analysis (uses OCR text and/or page images)
 read:
@@ -431,6 +432,42 @@ To pre-build all images:
 task docker-all
 ```
 
+
+## OCR
+
+The `ocr` phase reads the text of each layout region with a local model, so the read phase
+can use text-only LLMs. It is optional; with `ocr.tool: ""` the read phase reads page images
+with a vision model instead.
+
+| Tool             | How it runs                                                                                     |
+|------------------|-------------------------------------------------------------------------------------------------|
+| `paddleocr-vl`   | PaddleOCR-VL-1.8 (0.9B), natively on the host through uv, on MPS on Apple silicon (no Docker).  |
+| `""` (disabled)  | No OCR phase.                                                                                   |
+
+```yaml
+ocr:
+  tool: paddleocr-vl
+```
+
+- **Requirements:** `uv` on PATH. The first run syncs `python-tools/paddleocr-vl/` (torch,
+  transformers, pinned in `pyproject.toml` and `uv.lock`) and downloads the model at a pinned
+  revision into the Hugging Face cache (about 3.6 GB). Run mutercim from its repository, or keep
+  `python-tools/` beside the binary.
+- **Accuracy:** on the 10-page Arabic gold set it measured 4.43% CER (Anfas 5.25%, Riyaz 3.71%)
+  before the filters below; Qari-OCR v0.3, the tool it replaced, measured 77% with its HTML
+  removed. See `eval/altin/RESULTS-2026-12.md`.
+- **Speed:** 2 to 11 minutes per page on an M-series Mac in the race (10 pages, 68 minutes), depending on how much text a page holds.
+- **Post-processing** (`internal/ocr/postprocess.go`): the running head's horizontal rule, which
+  the model reads as a long row of `_` or `.`, is removed; a page number the model writes as LaTeX
+  (`\(= [130]\)`) is reduced to its digits.
+- **Warnings:** `ocr/<input>/NNN.json` lists per region what needs a check. `honorific`: the
+  region holds an honorific glyph (﵁ ﷺ ...). The model reads ﵁ as ﷺ, and text alone cannot tell
+  which one the page has, so the glyph is flagged, never changed. `token-cap`: the reading
+  stopped at the token limit and the region's end may be missing.
+- **Local and cloud:** the ocr phase never leaves the machine. Cloud models in the read phase stay
+  opt-in through `allow_cloud`, so a local-only run works end to end.
+- `ocr.tool: qari` was removed on 2026-12-12; a config that still names it fails validation with
+  a message naming `paddleocr-vl`.
 ## Smart rebuilds
 
 Each phase compares output file timestamps against all its input timestamps. If any input

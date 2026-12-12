@@ -23,7 +23,7 @@ layout:
   params: { confidence: 0.15, iou: 0.25, image_size: 2048 }
 
 ocr:
-  tool: qari
+  tool: paddleocr-vl
 
 read:
   models:
