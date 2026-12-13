@@ -125,6 +125,12 @@ tasks:
       - command -v uv >/dev/null 2>&1 || (echo "uv not installed — see https://docs.astral.sh/uv/#installation" && exit 1)
       - uv run --with pytest --with rapidfuzz --with pillow --with numpy pytest -q -p no:cacheprovider eval/altin
 
+  eval:ceviri:test:
+    desc: Run the translation comparison's analysis and review-page tests (eval/ceviri)
+    cmds:
+      - command -v uv >/dev/null 2>&1 || (echo "uv not installed — see https://docs.astral.sh/uv/#installation" && exit 1)
+      - uv run --with pytest --with pyyaml pytest -q -p no:cacheprovider eval/ceviri
+
   run:
     desc: Run mutercim passing the arguments
     deps: [ build ]

@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Çeviri karşılaştırması</title>
+<style>
+@font-face { font-family: "Scheherazade New"; src: url("font/scheherazade.ttf") format("truetype"); font-display: block; }
+@font-face { font-family: "Amiri"; src: url("font/amiri.ttf") format("truetype"); font-display: block; }
+:root {
+  --ink: #1d1d1f; --muted: #6e6e73; --line: #d2d2d7; --bg: #f5f5f7; --card: #fff;
+  --accent: #0a66c2; --accent-ink: #fff; --ok: #1a7f37; --ok-bg: #e6f4ea; --warn: #b42318;
+  --pad-l: max(16px, env(safe-area-inset-left)); --pad-r: max(16px, env(safe-area-inset-right));
+  --ar-font: "Scheherazade New", "Amiri", serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); }
+body { font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%;
+  overflow-x: hidden; }
+button { font: inherit; min-height: 44px; min-width: 44px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); padding: 8px 12px; cursor: pointer; touch-action: manipulation; }
+button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button:disabled { opacity: .45; }
+
+header.top { position: sticky; top: 0; z-index: 5; background: rgba(245,245,247,.96);
+  padding: calc(env(safe-area-inset-top) + 6px) var(--pad-r) 6px var(--pad-l); border-bottom: 1px solid var(--line); }
+.toprow { display: flex; align-items: center; gap: 10px; }
+.prog { flex: 1; min-width: 0; }
+.prog-text { font-weight: 600; font-variant-numeric: tabular-nums; }
+.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 3px; }
+.bar i { display: block; height: 100%; background: var(--ok); width: 0; }
+#saveState { font-size: 13px; color: var(--muted); white-space: nowrap; }
+#saveState.err { color: var(--warn); font-weight: 600; }
+/* In the flow, not sticky: on a phone the reading area keeps the whole
+   screen, and every region opens scrolled to the top, one tap from any page. */
+.pages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-width: 760px;
+  margin: 0 auto; padding: 10px var(--pad-r) 0 var(--pad-l); }
+.pages button { padding: 4px 2px; font-size: 13px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.pages button small { display: block; color: var(--muted); font-size: 11px; }
+.pages button.on small { color: var(--accent-ink); }
+.pages button.done { border-color: var(--ok); }
+
+main { padding: 12px var(--pad-r) calc(env(safe-area-inset-bottom) + 84px) var(--pad-l); max-width: 760px; margin: 0 auto; }
+.meta { color: var(--muted); font-size: 14px; margin: 0 0 8px; }
+.meta b { color: var(--ink); }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
+.ar { font-family: var(--ar-font); direction: rtl; unicode-bidi: isolate; overflow-wrap: anywhere;
+  font-size: 27px; line-height: 2; margin: 0; white-space: pre-wrap; }
+.opt { padding: 0; overflow: hidden; }
+.opt.best { border: 2px solid var(--ok); background: var(--ok-bg); }
+.opt-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 0; }
+.letter { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--ink); color: #fff; font-weight: 700; }
+.opt.best .letter { background: var(--ok); }
+.tag { font-size: 13px; font-weight: 600; color: var(--ok); }
+.tr { margin: 8px 12px 10px; font-size: 18px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.tr.none { color: var(--muted); font-style: italic; font-size: 15px; }
+.opt > button.pick { display: block; width: calc(100% - 24px); margin: 0 12px 12px; }
+.verdicts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 0 10px; }
+label.note { display: block; font-size: 14px; color: var(--muted); margin-bottom: 4px; }
+textarea { width: 100%; font: inherit; font-size: 16px; line-height: 1.4; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--line); background: var(--card); min-height: 64px; resize: vertical; }
+
+nav.bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: rgba(245,245,247,.96);
+  border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 8px;
+  padding: 8px var(--pad-r) calc(env(safe-area-inset-bottom) + 8px) var(--pad-l); }
+
+.tally { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tally th, .tally td { text-align: left; padding: 8px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tally .n { text-align: right; width: 4em; }
+.reveal { width: 100%; margin-top: 10px; }
+.warnline { color: var(--warn); font-size: 14px; }
+.small { font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="toprow">
+    <div class="prog">
+      <div class="prog-text" id="progText">Yükleniyor…</div>
+      <div class="bar"><i id="progBar"></i></div>
+    </div>
+    <span id="saveState"></span>
+  </div>
+</header>
+<div class="pages" id="pages" aria-label="Sayfalar"></div>
+<main id="main"></main>
+<nav class="bottom" id="nav">
+  <button id="prev">‹ Önceki</button>
+  <button id="nextOpen">Cevapsız ›</button>
+  <button id="next">Sonraki ›</button>
+</nav>
+<script>
+"use strict";
+const TYPES = { header: "üst başlık", heading: "başlık", body: "metin", matn: "metn", footnote: "dipnot" };
+const VERDICTS = { "hepsi-kotu": "Hepsi kötü", "fark-yok": "Fark yok" };
+let data = null, idx = 0, view = "region", revealed = null, noteTimer = null;
+
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else e.setAttribute(k, v);
+  }
+  for (const k of kids) e.append(k);
+  return e;
+};
+const choiceOf = (key) => (data.choices[key] || {}).choice || null;
+const noteOf = (key) => (data.choices[key] || {}).note || "";
+const answered = () => data.regions.filter((r) => choiceOf(r.key)).length;
+const pageIds = () => [...new Set(data.regions.map((r) => r.page))];
+
+function setSave(text, err = false) { const s = $("saveState"); s.textContent = text; s.className = err ? "err" : ""; }
+
+async function load() {
+  const r = await fetch("api/data", { cache: "no-store" });
+  if (!r.ok) { setSave("yüklenemedi", true); return; }
+  data = await r.json();
+  const open = data.regions.findIndex((x) => !choiceOf(x.key));
+  if (open < 0) { view = "final"; idx = 0; } else idx = open;
+  render();
+}
+
+async function save(key, choice, note) {
+  setSave("kaydediliyor…");
+  try {
+    const r = await fetch("api/choice", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key, choice, note }) });
+    const body = await r.json();
+    if (!r.ok) throw new Error(body.error || r.status);
+    data.choices = body.choices;
+    setSave("kaydedildi");
+  } catch (e) {
+    setSave("kaydedilemedi: " + e.message, true);
+  }
+  renderTop();
+}
+
+function shortPage(p) {
+  const m = p.match(/^([a-z]+)(\d?)-(\d+)$/);
+  if (!m) return p;
+  const book = { anfas: "Enfâs", riyaz: "Riyâz" }[m[1]] || m[1];
+  return `${book}${m[2] ? " " + m[2] : ""} s.${Number(m[3])}`;
+}
+
+function renderTop() {
+  const n = data.regions.length, done = answered();
+  $("progText").textContent = view === "final" ? `Sonuç · ${done}/${n} cevaplandı`
+    : `Bölge ${idx + 1}/${n} · ${done} cevaplandı`;
+  $("progBar").style.width = `${(100 * done) / n}%`;
+  const box = $("pages");
+  box.replaceChildren();
+  const cur = view === "region" ? data.regions[idx].page : null;
+  for (const p of pageIds()) {
+    const regs = data.regions.filter((r) => r.page === p);
+    const d = regs.filter((r) => choiceOf(r.key)).length;
+    const b = el("button", { class: (p === cur ? "on " : "") + (d === regs.length ? "done" : ""),
+      "aria-label": `${shortPage(p)}, ${d}/${regs.length} cevaplı`,
+      onclick: () => {
+        const first = data.regions.findIndex((r) => r.page === p && !choiceOf(r.key));
+        go(first >= 0 ? first : data.regions.findIndex((r) => r.page === p));
+      } }, shortPage(p), el("small", {}, `${d}/${regs.length}`));
+    box.append(b);
+  }
+  box.append(el("button", { class: view === "final" ? "on" : "", onclick: showFinal }, "Sonuç", el("small", {}, "özet")));
+  $("prev").disabled = view === "region" && idx === 0;
+  $("next").textContent = view === "region" && idx === n - 1 ? "Sonuç ›" : "Sonraki ›";
+  $("next").disabled = view === "final";
+  $("nextOpen").disabled = done === n;
+}
+
+function go(i) { view = "region"; idx = i; render(); window.scrollTo(0, 0); }
+function showFinal() { view = "final"; render(); window.scrollTo(0, 0); }
+
+function render() {
+  renderTop();
+  if (view === "final") return renderFinal();
+  const r = data.regions[idx], chosen = choiceOf(r.key), main = $("main");
+  main.replaceChildren();
+  main.append(el("p", { class: "meta" }, el("b", {}, shortPage(r.page)), ` · ${r.id} · ${TYPES[r.type] || r.type}`));
+  main.append(el("div", { class: "panel" }, el("p", { class: "ar", lang: "ar" }, r.ar)));
+  for (const c of data.letters) {
+    const text = r.out[c];
+    const best = chosen === c;
+    main.append(el("div", { class: "panel opt" + (best ? " best" : "") },
+      el("div", { class: "opt-head" }, el("span", { class: "letter" }, c), best ? el("span", { class: "tag" }, "En iyisi") : ""),
+      text === null ? el("p", { class: "tr none" }, "Çeviri yok: model bu sayfa için kullanılabilir bir cevap vermedi.")
+        : text === "" ? el("p", { class: "tr none" }, "Boş: model bu bölgeyi çevirmedi.")
+        : el("p", { class: "tr", lang: "tr" }, text),
+      el("button", { class: "pick" + (best ? " on" : ""), onclick: () => pick(r, best ? null : c) },
+        best ? `${c} seçili (geri al)` : `${c} en iyisi`)));
+  }
+  const verdicts = el("div", { class: "verdicts" });
+  for (const [v, label] of Object.entries(VERDICTS)) {
+    verdicts.append(el("button", { class: chosen === v ? "on" : "", onclick: () => pick(r, chosen === v ? null : v) }, label));
+  }
+  main.append(verdicts);
+  const ta = el("textarea", { id: "note", rows: "2", maxlength: "1000", placeholder: "Kısa not (isteğe bağlı)" });
+  ta.value = noteOf(r.key);
+  ta.addEventListener("input", () => { clearTimeout(noteTimer); noteTimer = setTimeout(() => saveNote(r), 700); });
+  ta.addEventListener("blur", () => { clearTimeout(noteTimer); saveNote(r); });
+  main.append(el("label", { class: "note", for: "note" }, "Not"), ta);
+}
+
+function pick(r, choice) {
+  save(r.key, choice, $("note") ? $("note").value : noteOf(r.key));
+  data.choices[r.key] = { ...(data.choices[r.key] || {}), choice };
+  render();
+}
+
+function saveNote(r) {
+  const v = $("note") ? $("note").value : "";
+  if (v.trim() === noteOf(r.key)) return;
+  save(r.key, choiceOf(r.key), v);
+}
+
+function renderFinal() {
+  const main = $("main"), n = data.regions.length, done = answered();
+  main.replaceChildren();
+  const counts = {};
+  for (const r of data.regions) { const c = choiceOf(r.key); if (c) counts[c] = (counts[c] || 0) + 1; }
+  const name = (c) => (revealed && revealed.letters[c]) ? ` — ${revealed.letters[c]}` : "";
+  const table = el("table", { class: "tally" });
+  table.append(el("tr", {}, el("th", {}, "Seçim"), el("th", { class: "n" }, "Bölge")));
+  for (const c of data.letters) {
+    const sp = revealed && revealed.speed[c];
+    table.append(el("tr", {}, el("td", {}, el("b", {}, `${c} en iyi`), name(c),
+      sp && sp.tok_s != null ? el("div", { class: "small" }, `${sp.quant} · sayfa başına ${Math.round(sp.s_per_page)} sn · ${sp.tok_s.toFixed(1)} token/sn`) : ""),
+      el("td", { class: "n" }, `${counts[c] || 0}`)));
+  }
+  for (const [v, label] of Object.entries(VERDICTS)) {
+    table.append(el("tr", {}, el("td", {}, label), el("td", { class: "n" }, `${counts[v] || 0}`)));
+  }
+  table.append(el("tr", {}, el("td", {}, "Cevapsız"), el("td", { class: "n" }, `${n - done}`)));
+  main.append(el("div", { class: "panel" }, el("p", { class: "meta" }, el("b", {}, "Özet"), ` · ${done}/${n} bölge`), table));
+  if (!revealed) {
+    const warn = n - done > 0 ? el("p", { class: "warnline" },
+      `${n - done} bölge henüz cevapsız. İsimleri görünce kalan cevaplar artık kör olmaz.`) : "";
+    main.append(el("div", { class: "panel" }, warn,
+      el("button", { class: "reveal on", onclick: reveal }, "Modelleri göster")));
+  } else {
+    main.append(el("p", { class: "small" }, "Harfler her sayfada aynı modeldi. Hız: aynı makinede, ollama ile, sırayla."));
+  }
+}
+
+async function reveal() {
+  const r = await fetch("api/reveal", { cache: "no-store" });
+  if (!r.ok) { setSave("gösterilemedi", true); return; }
+  revealed = await r.json();
+  renderFinal();
+}
+
+$("prev").addEventListener("click", () => { if (view === "final") go(data.regions.length - 1); else if (idx > 0) go(idx - 1); });
+$("next").addEventListener("click", () => { if (idx < data.regions.length - 1) go(idx + 1); else showFinal(); });
+$("nextOpen").addEventListener("click", () => {
+  const n = data.regions.length, start = view === "final" ? 0 : idx + 1;
+  for (let k = 0; k < n; k++) { const i = (start + k) % n; if (!choiceOf(data.regions[i].key)) return go(i); }
+});
+load();
+</script>
+</body>
+</html>

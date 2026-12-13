@@ -8,3 +8,11 @@ lifecycle = "service"
 port = 5470
 phone_links = true
 health = { path = "/" }
+
+[operations.ceviri]
+summary = "Çeviri karşılaştırması: üç modelin Türkçesi, kör ve yan yana, telefondan (127.0.0.1:5471)"
+intent = "run"
+lifecycle = "service"
+port = 5471
+phone_links = true
+health = { path = "/" }

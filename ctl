@@ -11,6 +11,15 @@ op_review() {
 	exec uv run eval/altin/review.py "$main/arsiv/altin-set" --port 5470 "$@"
 }
 
+# The translation comparison page (eval/ceviri/review.py): three models'
+# Turkish, blind, side by side. Its data is git-ignored and lives in the main
+# checkout's arsiv/, like the gold-set review's.
+op_ceviri() {
+	local main
+	main="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
+	exec uv run eval/ceviri/review.py "$main/arsiv" --port 5471 "$@"
+}
+
 # >>> ajans runtime 4 >>>
 # Written by `ajans contract sync`; edits here are overwritten. The operations
 # are declared in ajans.toml and implemented above as op_<verb>[_<target>].
