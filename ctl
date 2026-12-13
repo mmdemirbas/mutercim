@@ -20,6 +20,13 @@ op_ceviri() {
 	exec uv run eval/ceviri/review.py "$main/arsiv" --port 5471 "$@"
 }
 
+# The translation comparison's model runs (eval/ceviri/run-all.sh): three
+# models one at a time, each when the Mac has room; then the analysis and the
+# review page. Unattended; it may wait for hours.
+op_cevir() {
+	exec sh eval/ceviri/run-all.sh "$@"
+}
+
 # >>> ajans runtime 4 >>>
 # Written by `ajans contract sync`; edits here are overwritten. The operations
 # are declared in ajans.toml and implemented above as op_<verb>[_<target>].

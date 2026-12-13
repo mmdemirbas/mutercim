@@ -16,3 +16,8 @@ lifecycle = "service"
 port = 5471
 phone_links = true
 health = { path = "/" }
+
+[operations.cevir]
+summary = "Çeviri karşılaştırması: üç modeli sırayla çalıştırır, Mac boşaldıkça; bitince inceleme sayfasını açar"
+intent = "custom"
+lifecycle = "task"
