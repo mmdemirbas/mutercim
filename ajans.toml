@@ -21,3 +21,7 @@ health = { path = "/" }
 summary = "Çeviri karşılaştırması: üç modeli sırayla çalıştırır, Mac boşaldıkça; bitince inceleme sayfasını açar"
 intent = "custom"
 lifecycle = "task"
+
+# What the board runs before a card goes to review (ajans docs/project-contract.md).
+[operations.verify]
+summary = "Sözleşme denetimi, sonra go vet ve go test -race; ilk hatada durur"

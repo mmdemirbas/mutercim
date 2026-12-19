@@ -27,6 +27,21 @@ op_cevir() {
 	exec sh eval/ceviri/run-all.sh "$@"
 }
 
+# What the board runs before a card goes to review: the contract, then Taskfile's vet
+# and test (go vet, go test -race; the race run is the plain run with the detector on);
+# it stops at the first failure. It runs again inside one of the Mac's heavy-run slots,
+# weight 4 (ajans docs/project-contract.md#heavy-work); without ajans it runs ungated.
+op_verify() {
+	local heavy="$HOME/dev/mmdemirbas/ajans/scripts/heavy-run"
+	if [ -z "${AJANS_HEAVY_GATED:-}" ]; then
+		[ -x "$heavy" ] && exec "$heavy" --weight 4 -- ./ctl verify
+		echo "! $heavy is absent: verify runs without a heavy-run slot" >&2
+	fi
+	./ctl --check
+	go vet ./...
+	go test -race ./...
+}
+
 # >>> ajans runtime 5 >>>
 # Written by `ajans contract sync`; edits here are overwritten. The operations
 # are declared in ajans.toml and implemented above as op_<verb>[_<target>].
