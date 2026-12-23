@@ -2,6 +2,11 @@
 
 Layout-preserving document translator.
 
+> **Archived, December 2026.** This repository is no longer developed. The full
+> pipeline was never proven end to end: reading works on the test pages, and no
+> complete translated book was produced. What was measured and decided along the way is in
+> [`docs/DECISIONS.md`](docs/DECISIONS.md) and [`eval/altin/`](eval/altin/README.md).
+
 ## What it does
 
 Feed a PDF in one language, get structured output in another with the same layout. An AI-powered
